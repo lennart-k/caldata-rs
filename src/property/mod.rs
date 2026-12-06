@@ -22,8 +22,10 @@ mod dtend;
 pub use dtend::*;
 mod calscale;
 pub use calscale::*;
-mod version;
-pub use version::*;
+mod ical_version;
+pub use ical_version::*;
+mod vcard_version;
+pub use vcard_version::*;
 
 property!("UID", "TEXT", IcalUIDProperty, String);
 
@@ -62,7 +64,7 @@ property!(
     UtcOffset
 );
 
-property!("VERSION", "TEXT", VcardVERSIONProperty, String);
+property!("VERSION", "TEXT", VcardVERSIONProperty, VcardVersion);
 property!("UID", "TEXT", VcardUIDProperty, String);
 property!("FN", "TEXT", VcardFNProperty, String);
 property!("N", "TEXT", VcardNProperty, String);

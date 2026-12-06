@@ -4,7 +4,7 @@ expression: card
 ---
 VcardContact {
     version: VcardVERSIONProperty(
-        "4.0",
+        Version4_0,
         ContentLineParams(
             [],
         ),
