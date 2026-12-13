@@ -17,6 +17,9 @@ VcardContact {
             ),
         ),
     ],
+    photo: [],
+    logo: [],
+    sound: [],
     uid: None,
     n: Some(
         VcardNProperty(
