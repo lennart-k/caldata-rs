@@ -81,3 +81,6 @@ property!(
     VcardANNIVERSARYProperty,
     PartialDateAndOrTime
 );
+property!("PHOTO", "URI", VcardPHOTOProperty, String);
+property!("LOGO", "URI", VcardLOGOProperty, String);
+property!("SOUND", "URI", VcardSOUNDProperty, String);

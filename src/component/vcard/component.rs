@@ -15,7 +15,9 @@ component!(
         full_name: VcardFNProperty,
     },
     optional_many: {
-
+        photo: VcardPHOTOProperty,
+        logo: VcardLOGOProperty,
+        sound: VcardSOUNDProperty,
     },
     optional_once: {
         uid: VcardUIDProperty,
@@ -32,6 +34,9 @@ impl VcardContactBuilder {
         VcardContactFields {
             version,
             full_name,
+            photo,
+            logo,
+            sound,
             uid,
             n,
             bday,
@@ -43,6 +48,9 @@ impl VcardContactBuilder {
         Ok(VcardContact {
             version,
             full_name,
+            photo,
+            logo,
+            sound,
             uid,
             n,
             bday,
