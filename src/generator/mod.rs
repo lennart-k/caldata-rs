@@ -43,10 +43,13 @@ impl<T: Emitter> Emitter for Vec<T> {
     }
 }
 
+/// Content lines are folded after this many octets, without the line break (RFC 5545
+/// section 3.1, RFC 6350 section 3.2)
 const MAX_LINE_LEN: usize = 75;
 
 pub struct LineWriter<'w, W: Write> {
     writer: &'w mut W,
+    /// Octets in the current line
     current_line_len: usize,
 }
 
@@ -69,35 +72,33 @@ impl<'w, W: Write> Write for LineWriter<'w, W> {
     fn write_str(&mut self, mut rest: &str) -> std::fmt::Result {
         while !rest.is_empty() {
             let remaining_capacity = MAX_LINE_LEN - self.current_line_len;
-            if remaining_capacity == 0 {
-                self.break_line()?;
-            }
-
-            let (byte_idx, char_count) = rest
-                // keep track of byte index
+            // The longest start of `rest` that fits, without splitting a multi-octet character
+            let byte_idx = rest
                 .char_indices()
-                // keep track of character index
-                .enumerate()
-                .take(remaining_capacity)
+                .map(|(i_byte, chr)| i_byte + chr.len_utf8())
+                .take_while(|&end| end <= remaining_capacity)
                 .last()
-                .map(|(i_char, (i_byte, chr))| (i_byte + chr.len_utf8(), i_char + 1))
-                .unwrap_or((0, 0));
+                .unwrap_or(0);
+            if byte_idx == 0 {
+                self.break_line()?;
+                continue;
+            }
 
             let to_write;
             (to_write, rest) = rest.split_at(byte_idx);
 
             self.writer.write_str(to_write)?;
-            self.current_line_len += char_count;
+            self.current_line_len += byte_idx;
         }
         Ok(())
     }
 
     fn write_char(&mut self, c: char) -> std::fmt::Result {
-        if self.current_line_len >= MAX_LINE_LEN {
+        if self.current_line_len + c.len_utf8() > MAX_LINE_LEN {
             self.break_line()?;
         }
         self.writer.write_char(c)?;
-        self.current_line_len += 1;
+        self.current_line_len += c.len_utf8();
         Ok(())
     }
 }
@@ -138,14 +139,51 @@ mod tests {
         assert_eq!(text, split_line(&text.replace("\r\n ", "")));
     }
 
+    /// Folded lines are at most 75 octets long and unfold to the input
+    fn assert_folded(input: &str, out: &str) {
+        assert_eq!(input, out.replace("\r\n ", ""));
+        for line in out.split("\r\n") {
+            assert!(line.len() <= 75, "{} octets: {line:?}", line.len());
+        }
+    }
+
     #[test]
     fn split_long_line_multibyte() {
         // the following text includes multibyte characters (UTF-8) at strategic places to ensure
         // split_line would panic if not multibyte aware
-        let text = "DESCRIPTION:ABCDEFGHIJ\\n\\nKLMNOPQRSTUVWXYZ123456789üABCDEFGHIJKLMNOPQRS\\n\\n\r\n \
-                     TUVWXYZ123456ä7890ABCDEFGHIJKLM\\n\\nNOPQRSTUVWXYZ1234567890ABCDEFGHIJKLMNOP\r\n \
-                     QRSTUVWXöYZ1234567890ABCDEFGHIJKLMNOPQRSTUVWX\\n\\nYZ1234567890abcdefghiÜjkl\r\n \
-                     m\\nnopqrstuvwx\r\n";
-        assert_eq!(text, split_line(&text.replace("\r\n ", "")));
+        let text = "DESCRIPTION:ABCDEFGHIJ\\n\\nKLMNOPQRSTUVWXYZ123456789üABCDEFGHIJKLMNOPQRS\\n\\n\
+                    TUVWXYZ123456ä7890ABCDEFGHIJKLM\\n\\nNOPQRSTUVWXYZ1234567890ABCDEFGHIJKLMNOP\
+                    QRSTUVWXöYZ1234567890ABCDEFGHIJKLMNOPQRSTUVWX\\n\\nYZ1234567890abcdefghiÜjkl\
+                    m\\nnopqrstuvwx";
+        assert_folded(text, &split_line(text));
+    }
+
+    #[test]
+    fn split_line_counts_octets() {
+        // 40 characters, 80 octets: 37 fit into the first line (74 octets), the 38th would not
+        let text = "ä".repeat(40);
+        assert_eq!(
+            format!("{}\r\n {}", "ä".repeat(37), "ä".repeat(3)),
+            split_line(&text)
+        );
+
+        for text in [
+            "❗".repeat(100),
+            format!("SUMMARY:{}", "€".repeat(60)),
+            format!("{}😀{}", "a".repeat(73), "b".repeat(80)),
+            format!("{}ü", "a".repeat(74)),
+        ] {
+            assert_folded(&text, &split_line(&text));
+        }
+    }
+
+    #[test]
+    fn write_char_counts_octets() {
+        let mut out = String::new();
+        let mut writer = LineWriter::new(&mut out);
+        writer.write_str(&"a".repeat(73)).unwrap();
+        writer.write_char('ü').unwrap();
+        writer.write_char('ü').unwrap();
+        assert_eq!(format!("{}ü\r\n ü", "a".repeat(73)), out);
     }
 }
