@@ -66,10 +66,8 @@ impl<'w, W: Write> LineWriter<'w, W> {
         self.current_line_len = 1;
         Ok(())
     }
-}
 
-impl<'w, W: Write> Write for LineWriter<'w, W> {
-    fn write_str(&mut self, mut rest: &str) -> std::fmt::Result {
+    fn write_folded(&mut self, mut rest: &str) -> std::fmt::Result {
         while !rest.is_empty() {
             let remaining_capacity = MAX_LINE_LEN - self.current_line_len;
             // The longest start of `rest` that fits, without splitting a multi-octet character
@@ -89,6 +87,22 @@ impl<'w, W: Write> Write for LineWriter<'w, W> {
 
             self.writer.write_str(to_write)?;
             self.current_line_len += byte_idx;
+        }
+        Ok(())
+    }
+}
+
+impl<'w, W: Write> Write for LineWriter<'w, W> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        // A line break ends the line: it is neither folded nor counted
+        let mut lines = s.split("\r\n");
+        if let Some(first) = lines.next() {
+            self.write_folded(first)?;
+        }
+        for line in lines {
+            self.writer.write_str("\r\n")?;
+            self.current_line_len = 0;
+            self.write_folded(line)?;
         }
         Ok(())
     }
@@ -185,5 +199,19 @@ mod tests {
         writer.write_char('ü').unwrap();
         writer.write_char('ü').unwrap();
         assert_eq!(format!("{}ü\r\n ü", "a".repeat(73)), out);
+    }
+
+    #[test]
+    fn line_break_is_not_folded() {
+        for len in [73, 74, 75, 76, 149, 150] {
+            let text = format!("{}\r\n", "a".repeat(len));
+            let out = split_line(&text);
+            assert!(out.ends_with("a\r\n"), "{len}: {out:?}");
+            assert_folded(&text, &out);
+        }
+        assert_eq!(
+            format!("{}\r\n{}", "a".repeat(74), "b".repeat(75)),
+            split_line(&format!("{}\r\n{}", "a".repeat(74), "b".repeat(75)))
+        );
     }
 }
