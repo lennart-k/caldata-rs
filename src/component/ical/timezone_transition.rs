@@ -4,7 +4,7 @@ use crate::{
     ParserError,
     component::{Component, ComponentMut},
     generator::Emitter,
-    parser::{ContentLine, ICalProperty, ParserOptions},
+    parser::{ContentLine, NamedProperty, ParserOptions},
     property::{
         IcalDTSTARTProperty, IcalRDATEProperty, IcalRRULEProperty, IcalTZNAMEProperty,
         IcalTZOFFSETFROMProperty, IcalTZOFFSETTOProperty,
@@ -127,22 +127,22 @@ impl<const DAYLIGHT: bool> ComponentMut for IcalTimeZoneTransitionBuilder<DAYLIG
         for content_line in self.other_properties {
             match content_line.name.as_str() {
                 IcalRRULEProperty::NAME => {
-                    rrule.push(ICalProperty::parse_prop(content_line, None)?);
+                    rrule.push(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalRDATEProperty::NAME => {
-                    rdate.push(ICalProperty::parse_prop(content_line, None)?);
+                    rdate.push(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalDTSTARTProperty::NAME => {
-                    dtstart = Some(ICalProperty::parse_prop(content_line, None)?);
+                    dtstart = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalTZOFFSETFROMProperty::NAME => {
-                    tzoffsetfrom = Some(ICalProperty::parse_prop(content_line, None)?);
+                    tzoffsetfrom = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalTZOFFSETTOProperty::NAME => {
-                    tzoffsetto = Some(ICalProperty::parse_prop(content_line, None)?);
+                    tzoffsetto = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalTZNAMEProperty::NAME => {
-                    tzname = Some(ICalProperty::parse_prop(content_line, None)?);
+                    tzname = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 _ => other_properties.push(content_line),
             };

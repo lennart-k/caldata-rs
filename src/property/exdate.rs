@@ -9,7 +9,7 @@ super::property!(
 #[cfg(test)]
 mod tests {
     use super::IcalEXDATEProperty;
-    use crate::{generator::Emitter, parser::ICalProperty, property::ContentLine};
+    use crate::{generator::Emitter, parser::NamedProperty, property::ContentLine};
     use rstest::rstest;
     use std::collections::HashMap;
 

@@ -1,7 +1,7 @@
 use crate::{
     IcalAlarm, ParserError,
     component::{Component, component},
-    parser::{ContentLine, ICalProperty, ParserOptions},
+    parser::{ContentLine, NamedProperty, ParserOptions},
     property::{
         IcalDTENDProperty, IcalDTSTAMPProperty, IcalDTSTARTProperty, IcalDURATIONProperty,
         IcalEXDATEProperty, IcalEXRULEProperty, IcalRDATEProperty, IcalRECURIDProperty,
@@ -129,8 +129,8 @@ impl IcalEvent {
     pub fn to_utc_or_local(self) -> Self {
         Self {
             dtstart: self.dtstart.utc_or_local(),
-            dtend: self.dtend.map(ICalProperty::utc_or_local),
-            recurid: self.recurid.map(ICalProperty::utc_or_local),
+            dtend: self.dtend.map(NamedProperty::utc_or_local),
+            recurid: self.recurid.map(NamedProperty::utc_or_local),
             ..self
         }
     }

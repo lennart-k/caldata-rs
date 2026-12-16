@@ -85,7 +85,7 @@ impl<T: ParseProp> ParseProp for Vec<T> {
     }
 }
 
-pub trait ICalProperty: Sized + Emitter + GetTzid {
+pub trait NamedProperty: Sized + Emitter + GetTzid {
     const NAME: &'static str;
     const DEFAULT_TYPE: &'static str;
 
@@ -109,7 +109,7 @@ impl GetTzid for ContentLine {
 
 macro_rules! property {
     ($name:literal, $default_type:literal, $prop:ty) => {
-        impl $crate::parser::ICalProperty for $prop {
+        impl $crate::parser::NamedProperty for $prop {
             const NAME: &'static str = $name;
             const DEFAULT_TYPE: &'static str = $default_type;
 

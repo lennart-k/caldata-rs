@@ -5,7 +5,7 @@ super::property!("DURATION", "DURATION", IcalDURATIONProperty, Duration);
 #[cfg(test)]
 mod tests {
     use super::IcalDURATIONProperty;
-    use crate::{generator::Emitter, parser::ICalProperty, property::ContentLine};
+    use crate::{generator::Emitter, parser::NamedProperty, property::ContentLine};
     use rstest::rstest;
 
     #[rstest]

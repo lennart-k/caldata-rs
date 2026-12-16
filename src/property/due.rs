@@ -4,7 +4,7 @@ super::property!("DUE", "DATE-TIME", IcalDUEProperty, CalDateOrDateTime);
 #[cfg(test)]
 mod tests {
     use super::IcalDUEProperty;
-    use crate::{generator::Emitter, parser::ICalProperty, property::ContentLine};
+    use crate::{generator::Emitter, parser::NamedProperty, property::ContentLine};
     use rstest::rstest;
 
     #[rstest]

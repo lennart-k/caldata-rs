@@ -6,7 +6,7 @@ use crate::{
     IcalTimeZone, IcalTimeZoneBuilder, IcalTodo, IcalTodoBuilder, ParserError,
     component::{Component, ComponentMut},
     generator::Emitter,
-    parser::{ContentLine, ICalProperty, ParserOptions},
+    parser::{ContentLine, NamedProperty, ParserOptions},
     property::{
         Calscale, IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty, IcalVersion,
     },
@@ -165,13 +165,13 @@ impl ComponentMut for IcalCalendarBuilder {
             let property_name = content_line.name.as_str();
             match property_name {
                 IcalPRODIDProperty::NAME => {
-                    prodid = Some(ICalProperty::parse_prop(content_line, None)?);
+                    prodid = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalCALSCALEProperty::NAME => {
-                    calscale = Some(ICalProperty::parse_prop(content_line, None)?);
+                    calscale = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 IcalVERSIONProperty::NAME => {
-                    version = Some(ICalProperty::parse_prop(content_line, None)?);
+                    version = Some(NamedProperty::parse_prop(content_line, None)?);
                 }
                 _ => other_properties.push(content_line),
             }

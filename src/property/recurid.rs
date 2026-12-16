@@ -3,7 +3,7 @@ use std::{collections::HashMap, fmt::Write};
 use crate::{
     PARAM_DELIMITER, VALUE_DELIMITER,
     generator::{Emitter, LineWriter},
-    parser::{ContentLine, ContentLineParams, GetTzid, ICalProperty, ParseProp, ParserError},
+    parser::{ContentLine, ContentLineParams, GetTzid, NamedProperty, ParseProp, ParserError},
     types::{CalDateOrDateTime, Value},
 };
 
@@ -19,7 +19,7 @@ pub struct IcalRECURIDProperty(
     pub ContentLineParams,
     pub RecurIdRange,
 );
-impl ICalProperty for IcalRECURIDProperty {
+impl NamedProperty for IcalRECURIDProperty {
     const NAME: &'static str = "RECURRENCE-ID";
     const DEFAULT_TYPE: &'static str = "DATE-TIME";
 
@@ -101,7 +101,7 @@ mod tests {
     use super::IcalRECURIDProperty;
     use crate::{
         generator::Emitter,
-        parser::{ContentLine, ICalProperty},
+        parser::{ContentLine, NamedProperty},
     };
     use rstest::rstest;
 

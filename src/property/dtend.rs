@@ -5,7 +5,7 @@ super::property!("DTEND", "DATE-TIME", IcalDTENDProperty, CalDateOrDateTime);
 #[cfg(test)]
 mod tests {
     use super::IcalDTENDProperty;
-    use crate::{generator::Emitter, parser::ICalProperty, property::ContentLine};
+    use crate::{generator::Emitter, parser::NamedProperty, property::ContentLine};
     use rstest::rstest;
     use std::collections::HashMap;
 

@@ -1,7 +1,7 @@
 use caldata::{
     IcalCalendar, IcalParser, LineReader,
     generator::Emitter,
-    parser::{ContentLine, ICalProperty},
+    parser::{ContentLine, NamedProperty},
     property::IcalDTSTARTProperty,
     types::{CalDate, CalDateTime, PartialDate},
 };

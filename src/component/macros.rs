@@ -68,10 +68,10 @@ macro_rules! component {
             impl $crate::component::GetContentLines for $name {
                 fn get_named_content_line(&self, name: &str) -> Vec<::std::borrow::Cow<'_, ContentLine>> {
                     match name {
-                        $(<$req_once_type as $crate::parser::ICalProperty>::NAME => vec![::std::borrow::Cow::Owned(self.$req_once_field.clone().into())],)*
-                        $(<$req_many_type as $crate::parser::ICalProperty>::NAME => self.$req_many_field.iter().map(|prop| ::std::borrow::Cow::Owned(prop.clone().into())).collect(),)*
-                        $(<$opt_once_type as $crate::parser::ICalProperty>::NAME => self.$opt_once_field.iter().map(|prop| ::std::borrow::Cow::Owned(prop.clone().into())).collect(),)*
-                        $(<$opt_many_type as $crate::parser::ICalProperty>::NAME => self.$opt_many_field.iter().map(|prop| ::std::borrow::Cow::Owned(prop.clone().into())).collect(),)*
+                        $(<$req_once_type as $crate::parser::NamedProperty>::NAME => vec![::std::borrow::Cow::Owned(self.$req_once_field.clone().into())],)*
+                        $(<$req_many_type as $crate::parser::NamedProperty>::NAME => self.$req_many_field.iter().map(|prop| ::std::borrow::Cow::Owned(prop.clone().into())).collect(),)*
+                        $(<$opt_once_type as $crate::parser::NamedProperty>::NAME => self.$opt_once_field.iter().map(|prop| ::std::borrow::Cow::Owned(prop.clone().into())).collect(),)*
+                        $(<$opt_many_type as $crate::parser::NamedProperty>::NAME => self.$opt_many_field.iter().map(|prop| ::std::borrow::Cow::Owned(prop.clone().into())).collect(),)*
                         _ => self.other_properties.iter().filter(|prop| prop.name == name).map(::std::borrow::Cow::Borrowed).collect()
                     }
                 }
@@ -124,25 +124,25 @@ macro_rules! component {
                         let property_name = content_line.name.as_str();
                         match property_name {
                             $(
-                                <$req_once_type as $crate::parser::ICalProperty>::NAME
-                                    => [< req_once_ $req_once_field >] = Some($crate::parser::ICalProperty::parse_prop(content_line, timezones)?),
+                                <$req_once_type as $crate::parser::NamedProperty>::NAME
+                                    => [< req_once_ $req_once_field >] = Some($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),
                             )*
                             $(
-                                <$req_many_type as $crate::parser::ICalProperty>::NAME
-                                    => [< req_many_ $req_many_field >].push($crate::parser::ICalProperty::parse_prop(content_line, timezones)?),
+                                <$req_many_type as $crate::parser::NamedProperty>::NAME
+                                    => [< req_many_ $req_many_field >].push($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),
                             )*
                             $(
-                                <$opt_once_type as $crate::parser::ICalProperty>::NAME
-                                    => [< opt_once_ $opt_once_field >] = Some($crate::parser::ICalProperty::parse_prop(content_line, timezones)?),)*
+                                <$opt_once_type as $crate::parser::NamedProperty>::NAME
+                                    => [< opt_once_ $opt_once_field >] = Some($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),)*
                             $(
-                                <$opt_many_type as $crate::parser::ICalProperty>::NAME
-                                    => [< opt_many_ $opt_many_field >].push($crate::parser::ICalProperty::parse_prop(content_line, timezones)?),
+                                <$opt_many_type as $crate::parser::NamedProperty>::NAME
+                                    => [< opt_many_ $opt_many_field >].push($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),
                             )*
                             _ => other_properties.push(content_line)
                         }
                     }
 
-                    $(let [< prop_ $req_once_field >] = [< req_once_ $req_once_field >].ok_or($crate::ParserError::MissingProperty(<$req_once_type as $crate::parser::ICalProperty>::NAME))?;)*
+                    $(let [< prop_ $req_once_field >] = [< req_once_ $req_once_field >].ok_or($crate::ParserError::MissingProperty(<$req_once_type as $crate::parser::NamedProperty>::NAME))?;)*
                     $(let [< prop_ $req_many_field >] = [< req_many_ $req_many_field >];)*
                     $(let [< prop_ $opt_once_field >] = [< opt_once_ $opt_once_field >];)*
                     $(let [< prop_ $opt_many_field >] = [< opt_many_ $opt_many_field >];)*
