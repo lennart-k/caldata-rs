@@ -47,7 +47,7 @@ log = "0.4"
 paste = "1.0"
 
 [workspace.dependencies]
-itertools = "0.15"
+itertools = "0.16"
 
 [dev-dependencies]
 insta = { version = "1.48", features = ["filters"] }
