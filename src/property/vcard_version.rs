@@ -5,12 +5,26 @@ use crate::{
 };
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum VcardVersion {
     Version2_0,
     Version2_1,
     Version3_0,
     Version4_0,
+}
+
+impl TryFrom<&str> for VcardVersion {
+    type Error = ParserError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "2.0" => Ok(Self::Version2_0),
+            "2.1" => Ok(Self::Version2_1),
+            "3.0" => Ok(Self::Version3_0),
+            "4.0" => Ok(Self::Version4_0),
+            _ => Err(ParserError::InvalidVersion),
+        }
+    }
 }
 
 impl Value for VcardVersion {
@@ -34,13 +48,7 @@ impl ParseProp for VcardVersion {
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
         _default_type: &str,
     ) -> Result<Self, ParserError> {
-        match prop.value.to_uppercase().as_str() {
-            "2.0" => Ok(Self::Version2_0),
-            "2.1" => Ok(Self::Version2_1),
-            "3.0" => Ok(Self::Version3_0),
-            "4.0" => Ok(Self::Version4_0),
-            _ => Err(ParserError::InvalidVersion),
-        }
+        Self::try_from(prop.value.as_str())
     }
 }
 super::property!("VERSION", "TEXT", VcardVERSIONProperty, VcardVersion);
