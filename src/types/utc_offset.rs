@@ -11,6 +11,12 @@ use chrono::Duration;
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub struct UtcOffset(pub(crate) Duration);
 
+impl UtcOffset {
+    pub fn parse(value: &str) -> Result<Self, ParserError> {
+        Ok(Self(parse_offset_value(value)?))
+    }
+}
+
 impl Value for UtcOffset {
     fn value_type(&self) -> Option<&'static str> {
         Some("UTC-OFFSET")
