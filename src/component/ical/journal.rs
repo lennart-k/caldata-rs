@@ -1,5 +1,6 @@
 use crate::component::component;
 use crate::parser::ParserOptions;
+use crate::property::IcalVersion;
 use crate::{
     parser::{ContentLine, ParserError},
     property::{
@@ -11,6 +12,8 @@ use crate::{
 component!(
     IcalJournal,
     "VJOURNAL",
+    ContentLine,
+    IcalVersion,
     required_once: {
         uid: IcalUIDProperty,
         dtstamp: IcalDTSTAMPProperty
@@ -46,7 +49,7 @@ impl IcalJournalBuilder {
             recurid,
             other_properties,
         }: IcalJournalFields,
-        _: &ParserOptions,
+        _: &ParserOptions<IcalVersion>,
     ) -> Result<IcalJournal, ParserError> {
         Ok(IcalJournal {
             uid,

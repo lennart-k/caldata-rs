@@ -4,7 +4,7 @@ use crate::{
     component::{Component, ComponentMut, GetContentLines},
     generator::Emitter,
     parser::{ContentLine, GetTzid, NamedProperty, ParserError, ParserOptions},
-    property::{IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty},
+    property::{IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty, IcalVersion},
     types::{CalDateOrDateTime, Tz},
 };
 use chrono::{DateTime, Utc};
@@ -171,7 +171,7 @@ impl CalendarInnerData {
 impl CalendarInnerDataBuilder {
     pub fn build(
         self,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
         timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<CalendarInnerData, ParserError> {
         match self {
@@ -254,6 +254,8 @@ impl IcalCalendarObject {
 }
 
 impl GetContentLines for IcalCalendarObject {
+    type Property = ContentLine;
+
     fn get_named_content_line(&self, name: &str) -> Vec<Cow<'_, ContentLine>> {
         match name {
             IcalVERSIONProperty::NAME => vec![Cow::Owned(self.version.clone().into())],
@@ -272,7 +274,7 @@ impl GetContentLines for IcalCalendarObject {
 /// An ICAL calendar object.
 pub struct IcalCalendarObjectBuilder {
     pub inner: Option<CalendarInnerDataBuilder>,
-    pub vtimezones: BTreeMap<String, IcalTimeZone>,
+    pub vtimezones: Vec<IcalTimeZoneBuilder>,
     pub content_lines: Vec<ContentLine>,
 }
 
@@ -280,7 +282,7 @@ impl IcalCalendarObjectBuilder {
     pub fn new() -> Self {
         Self {
             content_lines: Vec::new(),
-            vtimezones: BTreeMap::new(),
+            vtimezones: Vec::new(),
             inner: None,
         }
     }
@@ -313,6 +315,7 @@ impl Component for IcalCalendarObjectBuilder {
 
 impl ComponentMut for IcalCalendarObjectBuilder {
     type Verified = IcalCalendarObject;
+    type VersionType = IcalVersion;
 
     fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), ParserError> {
         self.content_lines.push(content_line);
@@ -323,7 +326,7 @@ impl ComponentMut for IcalCalendarObjectBuilder {
         &mut self,
         value: &str,
         line_parser: &mut ContentLineParser<'a, I>,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
     ) -> Result<(), ParserError> {
         match value {
             IcalEvent::NAME => {
@@ -363,10 +366,8 @@ impl ComponentMut for IcalCalendarObjectBuilder {
                 };
             }
             IcalTimeZone::NAME => {
-                let timezone =
-                    IcalTimeZoneBuilder::from_parser(line_parser, options)?.build(options, None)?;
-                self.vtimezones
-                    .insert(timezone.get_tzid().to_owned(), timezone);
+                let timezone = IcalTimeZoneBuilder::from_parser(line_parser, options)?;
+                self.vtimezones.push(timezone);
             }
             _ => return Err(ParserError::InvalidComponent(value.to_owned())),
         };
@@ -376,10 +377,37 @@ impl ComponentMut for IcalCalendarObjectBuilder {
 
     fn build(
         self,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
         _: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError> {
-        let mut vtimezones: BTreeMap<String, IcalTimeZone> = self.vtimezones;
+        // Before doing anything else, find out the current version.
+        let options = if options.version.is_some() {
+            options.to_owned()
+        } else {
+            let version = self
+                .content_lines
+                .iter()
+                .find(|content_line| content_line.name == "VERSION")
+                .ok_or(ParserError::InvalidVersion)?
+                .value
+                .as_str()
+                .try_into()?;
+
+            ParserOptions {
+                version: Some(version),
+                ..options.to_owned()
+            }
+        };
+
+        let mut vtimezones: BTreeMap<String, IcalTimeZone> = self
+            .vtimezones
+            .into_iter()
+            .map(|builder| {
+                let vtimezone = builder.build(&options, None)?;
+                Ok::<_, ParserError>((vtimezone.get_tzid().to_owned(), vtimezone))
+            })
+            .collect::<Result<_, _>>()?;
+
         let inner = self.inner.ok_or(ParserError::NotComplete)?;
 
         let mut timezones = HashMap::from_iter(
@@ -397,7 +425,7 @@ impl ComponentMut for IcalCalendarObjectBuilder {
                 }
             }
         }
-        let inner = inner.build(options, Some(&timezones))?;
+        let inner = inner.build(&options, Some(&timezones))?;
         if options.rfc7809 {
             for tzid in inner.get_tzids() {
                 if !vtimezones.contains_key(tzid)

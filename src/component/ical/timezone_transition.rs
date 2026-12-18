@@ -7,7 +7,7 @@ use crate::{
     parser::{ContentLine, NamedProperty, ParserOptions},
     property::{
         IcalDTSTARTProperty, IcalRDATEProperty, IcalRRULEProperty, IcalTZNAMEProperty,
-        IcalTZOFFSETFROMProperty, IcalTZOFFSETTOProperty,
+        IcalTZOFFSETFROMProperty, IcalTZOFFSETTOProperty, IcalVersion,
     },
     types::Tz,
 };
@@ -105,6 +105,7 @@ impl<const DAYLIGHT: bool> Component for IcalTimeZoneTransitionBuilder<DAYLIGHT>
 
 impl<const DAYLIGHT: bool> ComponentMut for IcalTimeZoneTransitionBuilder<DAYLIGHT> {
     type Verified = IcalTimeZoneTransition<DAYLIGHT>;
+    type VersionType = IcalVersion;
 
     fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), ParserError> {
         self.other_properties.push(content_line);
@@ -113,7 +114,7 @@ impl<const DAYLIGHT: bool> ComponentMut for IcalTimeZoneTransitionBuilder<DAYLIG
 
     fn build(
         self,
-        _options: &ParserOptions,
+        _options: &ParserOptions<IcalVersion>,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError> {
         // Make sure that they are valid

@@ -2,7 +2,7 @@ use crate::{
     IcalTimeZoneTransitionDaylight, IcalTimeZoneTransitionStandard, ParserError,
     component::{self, Component},
     parser::{ContentLine, ParserOptions},
-    property::{IcalTZIDProperty, IcalXLICLOCATIONProperty},
+    property::{IcalTZIDProperty, IcalVersion, IcalXLICLOCATIONProperty},
     types::Tz,
 };
 use chrono::{DateTime, Utc};
@@ -14,6 +14,8 @@ static TIMEZONES_CACHE: OnceLock<HashMap<String, OnceLock<IcalTimeZone>>> = Once
 component::component!(
     IcalTimeZone,
     "VTIMEZONE",
+    ContentLine,
+    IcalVersion,
     required_once: {
         tzid: IcalTZIDProperty,
     },
@@ -41,7 +43,7 @@ impl IcalTimeZoneBuilder {
             standard,
             daylight,
         }: IcalTimeZoneFields,
-        _: &ParserOptions,
+        _: &ParserOptions<IcalVersion>,
     ) -> Result<IcalTimeZone, ParserError> {
         Ok(IcalTimeZone {
             tzid,
@@ -91,6 +93,7 @@ impl IcalTimeZone {
 
             let tz_ics = *vtimezones_rs::VTIMEZONES.get(tzid).unwrap();
             let cal = IcalParser::from_slice(tz_ics.as_bytes())
+                .with_version(Default::default())
                 .expect_one()
                 .unwrap();
             cal.get_timezones().values().next().unwrap().clone()
@@ -164,6 +167,7 @@ END:VTIMEZONE
     fn test_parse_timezone() {
         let timezone =
             ComponentParser::<'_, IcalTimeZone, _>::from_slice(EXAMPLE_TIMEZONE.as_bytes())
+                .with_version(Default::default())
                 .expect_one()
                 .unwrap();
         assert_eq!(timezone.tzid.0, "America/New_York");
@@ -197,6 +201,7 @@ END:VTIMEZONE
     fn test_generate_daylight() {
         let timezone =
             ComponentParser::<'_, IcalTimeZone, _>::from_slice(EXAMPLE_TIMEZONE.as_bytes())
+                .with_version(Default::default())
                 .expect_one()
                 .unwrap();
         similar_asserts::assert_eq!(

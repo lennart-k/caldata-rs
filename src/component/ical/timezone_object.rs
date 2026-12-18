@@ -3,7 +3,7 @@ use crate::{
     component::{Component, ComponentMut},
     generator::Emitter,
     parser::{ContentLine, NamedProperty, ParserOptions},
-    property::{IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty},
+    property::{IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty, IcalVersion},
 };
 use std::collections::HashMap;
 
@@ -44,6 +44,7 @@ impl Component for IcalTimeZoneObjectBuilder {
 
 impl ComponentMut for IcalTimeZoneObjectBuilder {
     type Verified = IcalTimeZoneObject;
+    type VersionType = IcalVersion;
 
     fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), ParserError> {
         self.content_lines.push(content_line);
@@ -54,7 +55,7 @@ impl ComponentMut for IcalTimeZoneObjectBuilder {
         &mut self,
         name: &str,
         line_parser: &mut crate::ContentLineParser<'a, T>,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
     ) -> Result<(), ParserError> {
         match name {
             IcalTimeZone::NAME if self.timezone.is_none() => {
@@ -69,7 +70,7 @@ impl ComponentMut for IcalTimeZoneObjectBuilder {
 
     fn build(
         self,
-        _options: &ParserOptions,
+        _options: &ParserOptions<IcalVersion>,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError> {
         let mut version: Option<IcalVERSIONProperty> = None;
@@ -153,6 +154,7 @@ END:VCALENDAR
     #[test]
     fn test_parse_timezone() {
         let timezone = IcalTimeZoneObjectParser::from_slice(EXAMPLE_TIMEZONE.as_bytes())
+            .with_version(Default::default())
             .expect_one()
             .unwrap()
             .timezone;

@@ -3,7 +3,7 @@ use chrono::DateTime;
 use crate::component;
 use crate::parser::ParserOptions;
 use crate::property::{
-    IcalDTSTAMPProperty, IcalDTSTARTProperty, IcalDUEProperty, IcalDURATIONProperty,
+    IcalDTSTAMPProperty, IcalDTSTARTProperty, IcalDUEProperty, IcalDURATIONProperty, IcalVersion,
 };
 use crate::rrule::RRuleSet;
 use crate::types::Tz;
@@ -20,6 +20,8 @@ use crate::{
 component::component!(
     IcalTodo,
     "VTODO",
+    ContentLine,
+    IcalVersion,
     required_once: {
         uid: IcalUIDProperty,
         dtstamp: IcalDTSTAMPProperty,
@@ -62,7 +64,7 @@ impl IcalTodoBuilder {
             other_properties,
             alarms,
         }: IcalTodoFields,
-        _: &ParserOptions,
+        _: &ParserOptions<IcalVersion>,
     ) -> Result<IcalTodo, ParserError> {
         let rruleset = if let Some(dtstart) = dtstart.as_ref()
             && !(rrule.is_empty() && rdate.is_empty())

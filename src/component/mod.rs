@@ -31,13 +31,14 @@ pub trait Component: Clone {
 /// sub-component used by event and alarms.
 pub trait ComponentMut: Component + Default {
     type Verified: Component<Builder = Self>;
+    type VersionType: Sized + Eq;
 
     /// Add the givent sub component.
     fn add_sub_component<'a, T: Iterator<Item = Cow<'a, [u8]>>>(
         &mut self,
         name: &str,
         _line_parser: &mut ContentLineParser<'a, T>,
-        _options: &ParserOptions,
+        _options: &ParserOptions<Self::VersionType>,
     ) -> Result<(), ParserError> {
         Err(ParserError::InvalidComponent(name.to_owned()))
     }
@@ -47,7 +48,7 @@ pub trait ComponentMut: Component + Default {
 
     fn build(
         self,
-        options: &ParserOptions,
+        options: &ParserOptions<Self::VersionType>,
         timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError>;
 
@@ -55,7 +56,7 @@ pub trait ComponentMut: Component + Default {
     fn parse<'a, T: Iterator<Item = Cow<'a, [u8]>>>(
         &mut self,
         line_parser: &mut ContentLineParser<'a, T>,
-        options: &ParserOptions,
+        options: &ParserOptions<Self::VersionType>,
     ) -> Result<(), ParserError> {
         loop {
             let line = line_parser.next().ok_or(ParserError::NotComplete)??;
@@ -71,7 +72,7 @@ pub trait ComponentMut: Component + Default {
 
     fn from_parser<'a, T: Iterator<Item = Cow<'a, [u8]>>>(
         line_parser: &mut ContentLineParser<'a, T>,
-        options: &ParserOptions,
+        options: &ParserOptions<Self::VersionType>,
     ) -> Result<Self, ParserError> {
         let mut out = Self::default();
         out.parse(line_parser, options)?;
@@ -80,5 +81,7 @@ pub trait ComponentMut: Component + Default {
 }
 
 pub trait GetContentLines {
+    type Property: Clone;
+
     fn get_named_content_line(&self, name: &str) -> Vec<Cow<'_, ContentLine>>;
 }

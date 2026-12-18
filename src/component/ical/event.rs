@@ -5,7 +5,7 @@ use crate::{
     property::{
         IcalDTENDProperty, IcalDTSTAMPProperty, IcalDTSTARTProperty, IcalDURATIONProperty,
         IcalEXDATEProperty, IcalEXRULEProperty, IcalRDATEProperty, IcalRECURIDProperty,
-        IcalRRULEProperty, IcalSUMMARYProperty, IcalUIDProperty,
+        IcalRRULEProperty, IcalSUMMARYProperty, IcalUIDProperty, IcalVersion,
     },
     rrule::RRuleSet,
     types::{CalDate, CalDateOrDateTime, CalDateTime, Tz},
@@ -16,6 +16,8 @@ use std::collections::{BTreeMap, VecDeque};
 component!(
     IcalEvent,
     "VEVENT",
+    ContentLine,
+    IcalVersion,
     required_once: {
         uid: IcalUIDProperty,
         dtstamp: IcalDTSTAMPProperty,
@@ -196,7 +198,7 @@ impl IcalEventBuilder {
             other_properties,
             alarms,
         }: IcalEventFields,
-        _: &ParserOptions,
+        _: &ParserOptions<IcalVersion>,
     ) -> Result<IcalEvent, ParserError> {
         let rruleset = if !(rrule.is_empty() && rdate.is_empty()) {
             let rrule_dtstart: DateTime<Tz> = dtstart.0.as_datetime_floor();
@@ -316,7 +318,10 @@ END:VCALENDAR
     #[test]
     fn test_recur_nz() {
         let mut cal = IcalParser::from_slice(EXAMPLE_RECUR_NZ.as_bytes())
-            .with_options(ParserOptions { rfc7809: true })
+            .with_options(ParserOptions {
+                rfc7809: true,
+                version: None,
+            })
             .expect_one()
             .unwrap();
         let event = cal.event.pop().unwrap();

@@ -32,6 +32,9 @@ mod component;
 use crate::parser::ComponentParser;
 pub use component::*;
 
+mod vcard_property;
+pub use vcard_property::*;
+
 #[cfg(test)]
 mod tests;
 

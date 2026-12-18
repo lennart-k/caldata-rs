@@ -2,7 +2,9 @@ use std::borrow::Cow;
 use std::iter::Iterator;
 
 use super::{BytesLines, Line, LineError, LineReader};
-use crate::{PARAM_DELIMITER, PARAM_NAME_DELIMITER, PARAM_VALUE_DELIMITER, VALUE_DELIMITER};
+use crate::{
+    PARAM_DELIMITER, PARAM_NAME_DELIMITER, PARAM_VALUE_DELIMITER, ParserError, VALUE_DELIMITER,
+};
 
 mod generator;
 mod params;

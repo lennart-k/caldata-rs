@@ -19,9 +19,21 @@ pub use freebusy::*;
 mod timezone_object;
 pub use timezone_object::*;
 
-use crate::parser::ComponentParser;
+use crate::{
+    parser::{ComponentParser, ContentLine, FromContentLine},
+    property::IcalVersion,
+};
 
 /// Reader returning `IcalCalendar` object from a `BufRead`.
 pub type IcalParser<'a, I> = ComponentParser<'a, IcalCalendar, I>;
 pub type IcalObjectParser<'a, I> = ComponentParser<'a, IcalCalendarObject, I>;
 pub type IcalTimeZoneObjectParser<'a, I> = ComponentParser<'a, IcalTimeZoneObject, I>;
+
+impl FromContentLine<IcalVersion> for ContentLine {
+    fn from_content_line(
+        content_line: ContentLine,
+        _version: Option<&IcalVersion>,
+    ) -> Result<Self, crate::ParserError> {
+        Ok(content_line)
+    }
+}

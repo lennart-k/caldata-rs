@@ -1,13 +1,17 @@
+use super::VcardProperty;
 use crate::component::component;
-use crate::parser::{ContentLine, ParserError, ParserOptions};
+use crate::parser::{ContentLine, FromContentLine, ParserError, ParserOptions};
 use crate::property::{
     VcardANNIVERSARYProperty, VcardBDAYProperty, VcardFNProperty, VcardLOGOProperty,
     VcardNProperty, VcardPHOTOProperty, VcardSOUNDProperty, VcardUIDProperty, VcardVERSIONProperty,
+    VcardVersion,
 };
 
 component!(
     VcardContact,
     "VCARD",
+    VcardProperty,
+    VcardVersion,
     required_once: {
         version: VcardVERSIONProperty
     },
@@ -43,8 +47,13 @@ impl VcardContactBuilder {
             anniversary,
             other_properties,
         }: VcardContactFields,
-        _: &ParserOptions,
+        _: &ParserOptions<VcardVersion>,
     ) -> Result<VcardContact, ParserError> {
+        let other_properties = other_properties
+            .into_iter()
+            .map(|content_line| VcardProperty::from_content_line(content_line, Some(&version.0)))
+            .collect::<Result<_, _>>()?;
+
         Ok(VcardContact {
             version,
             full_name,

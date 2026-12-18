@@ -32,7 +32,7 @@ VcardContact {
     bday: None,
     anniversary: None,
     other_properties: [
-        ContentLine {
+        VcardProperty {
             name: "EMAIL",
             params: ContentLineParams(
                 [
@@ -44,7 +44,9 @@ VcardContact {
                     ),
                 ],
             ),
-            value: "alice@example.org",
+            value: Text(
+                "alice@example.org",
+            ),
         },
     ],
 }
