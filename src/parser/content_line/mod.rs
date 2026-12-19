@@ -23,6 +23,8 @@ pub enum ContentLineError {
     MissingContentAfter(usize, char),
     #[error("Line {0}: Missing a parameter key.")]
     MissingParamKey(usize),
+    #[error("Line {0}: Missing a parameter value.")]
+    MissingParamValue(usize),
     #[error("Line {0}: Missing value.")]
     MissingValue(usize),
     #[error(transparent)]
@@ -67,6 +69,9 @@ impl ContentLine {
                     PARAM_NAME_DELIMITER,
                 ));
             };
+            if key.contains(PARAM_DELIMITER) {
+                return Err(ContentLineError::MissingParamValue(line.number()));
+            }
             if key.is_empty() {
                 return Err(ContentLineError::MissingParamKey(line.number()));
             }

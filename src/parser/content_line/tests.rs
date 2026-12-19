@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use rstest::rstest;
 
 use crate::{
@@ -54,4 +56,18 @@ fn test_params_uppercase(#[case] name: &str) {
     let params = content_line.params.0;
     let param_name = params[0].to_owned().0;
     assert_eq!(param_name, param_name.to_uppercase())
+}
+
+#[rstest]
+// In https://github.com/lennart-k/caldata-rs/issues/12 this was reported to not throw an error
+#[case("TEL;CELL;TYPE=HOME:0151")]
+#[case("TEL;CELL:0151")]
+fn test_invalid(#[case] line: &str) {
+    assert_matches!(
+        ContentLine::parse_line(Line {
+            inner: line.into(),
+            number: 0,
+        }),
+        Err(_)
+    );
 }
