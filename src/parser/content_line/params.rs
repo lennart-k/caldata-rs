@@ -27,14 +27,6 @@ impl ContentLineParams {
         self.get_param("VALUE")
     }
 
-    pub fn replace_param(&mut self, name: String, value: String) {
-        if let Some(pos) = self.0.iter().position(|(n, _)| n == &name) {
-            self.0[pos] = (name, vec![value]);
-        } else {
-            self.0.push((name, vec![value]));
-        }
-    }
-
     #[inline]
     pub fn remove(&mut self, name: &str) {
         self.0.retain(|(n, _)| n != name);
@@ -107,6 +99,7 @@ mod tests {
     #[case("^n", "\n")]
     #[case("^a", "^a")]
     #[case("^t", "^t")]
+    #[case("^okay", "^okay")]
     fn test_parse_params(#[case] input: &str, #[case] parsed: &str) {
         // Test unquoted
         assert_eq!(

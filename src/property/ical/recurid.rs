@@ -4,6 +4,7 @@ use crate::{
     PARAM_DELIMITER, VALUE_DELIMITER,
     generator::{Emitter, LineWriter},
     parser::{ContentLine, ContentLineParams, GetTzid, NamedProperty, ParseProp, ParserError},
+    property::IcalVersion,
     types::{CalDateOrDateTime, Value},
 };
 
@@ -21,13 +22,14 @@ pub struct IcalRECURIDProperty(
 );
 impl NamedProperty for IcalRECURIDProperty {
     const NAME: &'static str = "RECURRENCE-ID";
-    const DEFAULT_TYPE: &'static str = "DATE-TIME";
+    type VersionType = IcalVersion;
 
     fn parse_prop(
         prop: ContentLine,
+        version: &IcalVersion,
         timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self, ParserError> {
-        let dt = ParseProp::parse_prop(&prop, timezones, Self::DEFAULT_TYPE)?;
+        let dt = ParseProp::parse_prop(&prop, timezones, version)?;
         let range = match prop.params.get_param("RANGE") {
             Some("THISANDFUTURE") => RecurIdRange::ThisAndFuture,
             None => RecurIdRange::This,
@@ -65,6 +67,15 @@ impl Emitter for IcalRECURIDProperty {
 }
 
 impl IcalRECURIDProperty {
+    pub fn new(val: CalDateOrDateTime, range: RecurIdRange) -> Self {
+        let params = if val.is_date() {
+            ContentLineParams(vec![("VALUE".to_owned(), vec!["DATE".to_owned()])])
+        } else {
+            ContentLineParams::default()
+        };
+        Self(val, params, range)
+    }
+
     pub fn validate_dtstart(&self, dtstart: &CalDateOrDateTime) -> Result<(), ParserError> {
         match (&self.0, dtstart) {
             (CalDateOrDateTime::DateTime(recur_dt), CalDateOrDateTime::DateTime(start_dt))
@@ -80,17 +91,9 @@ impl IcalRECURIDProperty {
 
 impl From<IcalRECURIDProperty> for crate::property::ContentLine {
     fn from(value: IcalRECURIDProperty) -> Self {
-        let mut params = value.1;
-        let value_type = value.0.value_type();
-        if value_type != IcalRECURIDProperty::DEFAULT_TYPE {
-            params.replace_param("VALUE".to_owned(), value_type.to_owned());
-        }
-        if value.2 == RecurIdRange::ThisAndFuture {
-            params.replace_param("RANGE".to_owned(), "THISANDFUTURE".to_owned());
-        }
         Self {
             name: IcalRECURIDProperty::NAME.to_owned(),
-            params,
+            params: value.1,
             value: value.0.generate_string(),
         }
     }
@@ -102,6 +105,7 @@ mod tests {
     use crate::{
         generator::Emitter,
         parser::{ContentLine, NamedProperty},
+        property::IcalVersion,
     };
     use rstest::rstest;
 
@@ -113,7 +117,8 @@ mod tests {
             .next()
             .unwrap()
             .unwrap();
-        let prop = IcalRECURIDProperty::parse_prop(content_line, None).unwrap();
+        let prop =
+            IcalRECURIDProperty::parse_prop(content_line, &IcalVersion::default(), None).unwrap();
         similar_asserts::assert_eq!(prop.generate_string(), input);
         let content_line: ContentLine = prop.into();
         similar_asserts::assert_eq!(content_line.generate_string(), input);

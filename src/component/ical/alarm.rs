@@ -4,11 +4,13 @@ use crate::{
     ParserError,
     component::{self},
     parser::{ContentLine, ParserOptions},
+    property::IcalVersion,
 };
 
 component::component!(
     IcalAlarm,
     "VALARM",
+    IcalVersion,
     required_once: {
     },
     required_many: {
@@ -25,7 +27,7 @@ component::component!(
 impl IcalAlarmBuilder {
     fn build_from_fields(
         IcalAlarmFields { other_properties }: IcalAlarmFields,
-        _: &ParserOptions,
+        _: &ParserOptions<IcalVersion>,
     ) -> Result<IcalAlarm, ParserError> {
         Ok(IcalAlarm { other_properties })
     }

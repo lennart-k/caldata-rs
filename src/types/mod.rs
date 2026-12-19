@@ -46,8 +46,6 @@ pub trait Value: Sized {
         self
     }
 
-    fn value_type(&self) -> Option<&'static str>;
-
     fn generate<W: Write>(&self, w: &mut W) -> std::fmt::Result;
 
     fn generate_string(&self) -> String {
@@ -59,30 +57,18 @@ pub trait Value: Sized {
 }
 
 impl Value for String {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("TEXT")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         w.write_str(self)
     }
 }
 
 impl Value for RRule<Unvalidated> {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("RECUR")
-    }
-
     fn generate<W: Write>(&self, w: &mut W) -> std::fmt::Result {
         w.write_str(&self.to_string())
     }
 }
 
 impl<V: Value> Value for Vec<V> {
-    fn value_type(&self) -> Option<&'static str> {
-        self.first().and_then(Value::value_type)
-    }
-
     fn utc_or_local(self) -> Self {
         self.into_iter().map(Value::utc_or_local).collect()
     }

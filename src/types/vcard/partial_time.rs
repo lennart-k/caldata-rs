@@ -1,5 +1,6 @@
 use crate::{
     parser::{ParseProp, ParserError},
+    property::VcardVersion,
     types::Value,
 };
 use std::{collections::HashMap, sync::OnceLock};
@@ -120,10 +121,6 @@ impl PartialTime {
 }
 
 impl Value for PartialTime {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("TIME")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         let tz_suffix = if let (Some(0), Some(0)) = (self.offset_hour, self.offset_minute) {
             "Z".to_owned()
@@ -167,11 +164,11 @@ impl Value for PartialTime {
     }
 }
 
-impl ParseProp for PartialTime {
+impl ParseProp<VcardVersion> for PartialTime {
     fn parse_prop(
         prop: &crate::parser::ContentLine,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        _default_type: &str,
+        _version: &VcardVersion,
     ) -> Result<Self, ParserError> {
         Self::parse(&prop.value)
     }

@@ -5,7 +5,8 @@ fn vcard() {
     let input = include_str!("../../../tests/resources/vcard_input.vcf");
     let reader = VcardParser::from_slice(input.as_bytes());
     let card = reader.expect_one().unwrap();
-    assert_eq!(card.get_uid(), Some("jdoelaskdjlaksjd"))
+    assert_eq!(card.get_uid(), Some("jdoelaskdjlaksjd"));
+    assert_eq!(card.logo.len(), 1);
 }
 
 #[test]

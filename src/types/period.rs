@@ -3,7 +3,8 @@ use std::collections::HashMap;
 
 use crate::{
     generator::Emitter,
-    parser::{ContentLine, ParserError},
+    parser::{ContentLine, ParseProp, ParserError},
+    property::{DefaultValueTypeResolver, IcalValueType, IcalVersion},
     types::{CalDateOrDateTime, CalDateTime, CalDateTimeError, Value, parse_duration},
 };
 
@@ -27,13 +28,6 @@ impl Value for DateTimeOrDuration {
         match self {
             Self::DateTime(datetime) => Self::DateTime(datetime.utc_or_local()),
             Self::Duration(duration) => Self::Duration(duration),
-        }
-    }
-
-    fn value_type(&self) -> Option<&'static str> {
-        match self {
-            Self::DateTime(dt) => dt.value_type(),
-            Self::Duration(dur) => dur.value_type(),
         }
     }
 
@@ -86,10 +80,6 @@ impl Period {
 }
 
 impl Value for Period {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("PERIOD")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         self.0.generate(w)?;
         w.write_char('/')?;
@@ -104,22 +94,23 @@ pub enum DateOrDateTimeOrPeriod {
     Period(Period),
 }
 
-impl DateOrDateTimeOrPeriod {
-    pub fn parse_prop(
+impl ParseProp<IcalVersion> for DateOrDateTimeOrPeriod {
+    fn parse_prop(
         prop: &ContentLine,
         timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        default_type: &str,
+        version: &IcalVersion,
     ) -> Result<Self, ParserError> {
-        let value_type = prop.params.get_value_type().unwrap_or(default_type);
-        match value_type {
-            "DATE" | "DATE-TIME" => Ok(Self::DateOrDateTime(CalDateOrDateTime::parse_prop(
-                prop, timezones, value_type,
-            )?)),
-            "PERIOD" => Ok(Self::Period(Period::parse_prop(prop, timezones)?)),
+        match version.resolve_value_type(prop) {
+            Some(IcalValueType::Date) | Some(IcalValueType::DateTime) => Ok(Self::DateOrDateTime(
+                CalDateOrDateTime::parse_prop(prop, timezones, version)?,
+            )),
+            Some(IcalValueType::Period) => Ok(Self::Period(Period::parse_prop(prop, timezones)?)),
             _ => Err(ParserError::InvalidPropertyType(prop.generate_string())),
         }
     }
+}
 
+impl DateOrDateTimeOrPeriod {
     pub fn start(self) -> CalDateOrDateTime {
         match self {
             Self::DateOrDateTime(dodt) => dodt,
@@ -136,13 +127,6 @@ impl DateOrDateTimeOrPeriod {
 }
 
 impl Value for DateOrDateTimeOrPeriod {
-    fn value_type(&self) -> Option<&'static str> {
-        match self {
-            Self::DateOrDateTime(dodt) => Value::value_type(dodt),
-            Self::Period(period) => period.value_type(),
-        }
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         match self {
             Self::DateOrDateTime(dodt) => dodt.generate(w),

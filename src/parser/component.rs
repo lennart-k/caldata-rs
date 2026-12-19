@@ -9,7 +9,7 @@ use crate::{
 pub struct ComponentParser<'a, C: Component, I: Iterator<Item = Cow<'a, [u8]>>> {
     line_parser: ContentLineParser<'a, I>,
     _t: PhantomData<C>,
-    options: ParserOptions,
+    options: ParserOptions<<C::Builder as ComponentMut>::VersionType>,
 }
 
 impl<'a, C: Component> ComponentParser<'a, C, BytesLines<'a>> {
@@ -25,7 +25,15 @@ impl<'a, C: Component> ComponentParser<'a, C, BytesLines<'a>> {
         }
     }
 
-    pub fn with_options(mut self, options: ParserOptions) -> Self {
+    pub fn with_version(mut self, version: <C::Builder as ComponentMut>::VersionType) -> Self {
+        self.options.version = Some(version);
+        self
+    }
+
+    pub fn with_options(
+        mut self,
+        options: ParserOptions<<C::Builder as ComponentMut>::VersionType>,
+    ) -> Self {
         self.options = options;
         self
     }

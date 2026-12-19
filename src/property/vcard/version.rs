@@ -1,5 +1,5 @@
 use crate::{
-    parser::{ParseProp, ParserError},
+    parser::{ParseProp, ParserError, property},
     property::ContentLine,
     types::Value,
 };
@@ -28,10 +28,6 @@ impl TryFrom<&str> for VcardVersion {
 }
 
 impl Value for VcardVersion {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("TEXT")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         w.write_str(match self {
             Self::Version2_0 => "2.0",
@@ -42,13 +38,45 @@ impl Value for VcardVersion {
     }
 }
 
-impl ParseProp for VcardVersion {
+impl ParseProp<VcardVersion> for VcardVersion {
     fn parse_prop(
         prop: &ContentLine,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        _default_type: &str,
+        _version: &VcardVersion,
     ) -> Result<Self, ParserError> {
         Self::try_from(prop.value.as_str())
     }
 }
-super::property!("VERSION", "TEXT", VcardVERSIONProperty, VcardVersion);
+property!("VERSION", VcardVersion, VcardVERSIONProperty, VcardVersion);
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        generator::Emitter,
+        parser::{ContentLine, NamedProperty},
+    };
+
+    use super::{VcardVERSIONProperty, VcardVersion};
+    use rstest::rstest;
+
+    #[rstest]
+    #[case("VERSION:2.0\r\n")]
+    #[case("VERSION:2.1\r\n")]
+    #[case("VERSION:3.0\r\n")]
+    #[case("VERSION:4.0\r\n")]
+    fn roundtrip(#[case] input: &str) {
+        let content_line = crate::ContentLineParser::from_slice(input.as_bytes())
+            .next()
+            .unwrap()
+            .unwrap();
+        let prop = VcardVERSIONProperty::parse_prop(content_line, &VcardVersion::Version3_0, None)
+            .unwrap();
+        let content_line: ContentLine = prop.into();
+        similar_asserts::assert_eq!(content_line.generate_string(), input);
+    }
+
+    #[test]
+    fn invalid() {
+        assert!(VcardVersion::try_from("5.0").is_err());
+    }
+}

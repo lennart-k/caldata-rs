@@ -5,7 +5,8 @@ use derive_more::From;
 
 use crate::{
     generator::Emitter,
-    parser::{ContentLine, ParserError},
+    parser::{ContentLine, ParseProp, ParserError},
+    property::{DefaultValueTypeResolver, IcalValueType, IcalVersion},
     types::{CalDate, CalDateTime, Tz, Value},
 };
 
@@ -33,21 +34,25 @@ impl From<DateTime<Utc>> for CalDateOrDateTime {
     }
 }
 
-impl CalDateOrDateTime {
-    pub fn parse_prop(
+impl ParseProp<IcalVersion> for CalDateOrDateTime {
+    fn parse_prop(
         prop: &ContentLine,
         timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        default_type: &str,
+        version: &IcalVersion,
     ) -> Result<Self, ParserError> {
-        Ok(match prop.params.get_value_type().unwrap_or(default_type) {
-            "DATE" => Self::Date(CalDate::parse_prop(prop, timezones)?),
-            "DATE-TIME" => Self::DateTime(CalDateTime::parse_prop(prop, timezones)?),
+        Ok(match version.resolve_value_type(prop) {
+            Some(IcalValueType::Date) => Self::Date(CalDate::parse_prop(prop, timezones, version)?),
+            Some(IcalValueType::DateTime) => {
+                Self::DateTime(CalDateTime::parse_prop(prop, timezones, version)?)
+            }
             _ => {
                 return Err(ParserError::InvalidPropertyType(prop.generate_string()));
             }
         })
     }
+}
 
+impl CalDateOrDateTime {
     pub fn is_date(&self) -> bool {
         matches!(self, Self::Date(_))
     }
@@ -118,13 +123,6 @@ impl Sub<&CalDateOrDateTime> for CalDateOrDateTime {
 }
 
 impl Value for CalDateOrDateTime {
-    fn value_type(&self) -> Option<&'static str> {
-        match self {
-            CalDateOrDateTime::DateTime(datetime) => datetime.value_type(),
-            CalDateOrDateTime::Date(date) => date.value_type(),
-        }
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         match self {
             CalDateOrDateTime::DateTime(datetime) => datetime.generate(w),

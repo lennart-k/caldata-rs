@@ -1,5 +1,6 @@
 use crate::{
     parser::{ParseProp, ParserError},
+    property::VcardVersion,
     types::Value,
 };
 use chrono::{Datelike, NaiveDate};
@@ -101,10 +102,6 @@ impl PartialDate {
 }
 
 impl Value for PartialDate {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("DATE")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         if let Some(year) = &self.year {
             assert!(!(self.month.is_none() && self.day.is_some()));
@@ -125,11 +122,11 @@ impl Value for PartialDate {
     }
 }
 
-impl ParseProp for PartialDate {
+impl ParseProp<VcardVersion> for PartialDate {
     fn parse_prop(
         prop: &crate::parser::ContentLine,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        _default_type: &str,
+        _version: &VcardVersion,
     ) -> Result<Self, ParserError> {
         Self::parse(&prop.value)
     }
@@ -138,6 +135,7 @@ impl ParseProp for PartialDate {
 #[cfg(test)]
 mod tests {
     use crate::types::{PartialDate, Value};
+    use chrono::NaiveDate;
     use rstest::rstest;
 
     #[rstest]
@@ -164,5 +162,17 @@ mod tests {
     #[case("198514222")]
     fn test_parse_date_invalid(#[case] input: &str) {
         assert!(PartialDate::parse(input).is_err());
+    }
+
+    #[test]
+    fn test_from_date() {
+        assert_eq!(
+            PartialDate::from(NaiveDate::from_ymd_opt(2023, 2, 22).unwrap()),
+            PartialDate {
+                year: Some(2023),
+                month: Some(2),
+                day: Some(22)
+            }
+        );
     }
 }

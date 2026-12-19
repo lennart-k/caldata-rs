@@ -5,7 +5,7 @@ use crate::{
     property::{
         IcalDTENDProperty, IcalDTSTAMPProperty, IcalDTSTARTProperty, IcalDURATIONProperty,
         IcalEXDATEProperty, IcalEXRULEProperty, IcalRDATEProperty, IcalRECURIDProperty,
-        IcalRRULEProperty, IcalSUMMARYProperty, IcalUIDProperty,
+        IcalRRULEProperty, IcalSUMMARYProperty, IcalUIDProperty, IcalVersion,
     },
     rrule::RRuleSet,
     types::{CalDate, CalDateOrDateTime, CalDateTime, Tz},
@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, VecDeque};
 component!(
     IcalEvent,
     "VEVENT",
+    IcalVersion,
     required_once: {
         uid: IcalUIDProperty,
         dtstamp: IcalDTSTAMPProperty,
@@ -82,7 +83,7 @@ impl IcalEvent {
             uid: self.uid.clone(),
             dtstamp: self.dtstamp.clone(),
             // TODO: make sure that timezone information is there
-            dtstart: IcalDTSTARTProperty(dtstart, Default::default()),
+            dtstart: IcalDTSTARTProperty::new(dtstart),
             rdate: vec![],
             rrule: vec![],
             exdate: vec![],
@@ -91,9 +92,8 @@ impl IcalEvent {
                 .get_effective_duration()
                 .map(|duration| IcalDURATIONProperty(duration, Default::default())),
             dtend: None,
-            recurid: Some(IcalRECURIDProperty(
+            recurid: Some(IcalRECURIDProperty::new(
                 dtstart,
-                Default::default(),
                 crate::property::RecurIdRange::This,
             )),
             summary: self.summary.clone(),
@@ -196,7 +196,7 @@ impl IcalEventBuilder {
             other_properties,
             alarms,
         }: IcalEventFields,
-        _: &ParserOptions,
+        _: &ParserOptions<IcalVersion>,
     ) -> Result<IcalEvent, ParserError> {
         let rruleset = if !(rrule.is_empty() && rdate.is_empty()) {
             let rrule_dtstart: DateTime<Tz> = dtstart.0.as_datetime_floor();
@@ -316,7 +316,10 @@ END:VCALENDAR
     #[test]
     fn test_recur_nz() {
         let mut cal = IcalParser::from_slice(EXAMPLE_RECUR_NZ.as_bytes())
-            .with_options(ParserOptions { rfc7809: true })
+            .with_options(ParserOptions {
+                rfc7809: true,
+                version: None,
+            })
             .expect_one()
             .unwrap();
         let event = cal.event.pop().unwrap();

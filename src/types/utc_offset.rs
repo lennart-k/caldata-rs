@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use crate::{
     ParserError,
-    generator::Emitter,
     parser::{ContentLine, ParseProp},
+    property::IcalVersion,
     types::Value,
 };
 use chrono::Duration;
@@ -13,15 +13,36 @@ pub struct UtcOffset(pub(crate) Duration);
 
 impl UtcOffset {
     pub fn parse(value: &str) -> Result<Self, ParserError> {
-        Ok(Self(parse_offset_value(value)?))
+        let (sign, rest) = value.split_at(1);
+        let sign = match sign {
+            "+" => 1,
+            "-" => -1,
+            _ => return Err(ParserError::InvalidPropertyValue(value.to_string())),
+        };
+
+        let (hours, rest) = rest.split_at(2);
+        let hours: u64 = hours
+            .parse()
+            .map_err(|_| ParserError::InvalidPropertyValue(value.to_string()))?;
+        let (mins, rest) = rest.split_at(2);
+        let mins: u64 = mins
+            .parse::<u64>()
+            .map_err(|_| ParserError::InvalidPropertyValue(value.to_string()))?
+            + 60 * hours;
+        let secs = if !rest.is_empty() {
+            rest.parse::<u64>()
+                .map_err(|_| ParserError::InvalidPropertyValue(value.to_string()))?
+        } else {
+            0
+        } + mins * 60;
+
+        Duration::new(secs as i64 * sign, 0)
+            .ok_or_else(|| ParserError::InvalidPropertyValue(value.to_string()))
+            .map(Self)
     }
 }
 
 impl Value for UtcOffset {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("UTC-OFFSET")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         w.write_char(if self.0 >= Duration::default() {
             '+'
@@ -38,55 +59,20 @@ impl Value for UtcOffset {
     }
 }
 
-fn parse_offset_value(input: &str) -> Result<Duration, ParserError> {
-    let (sign, rest) = input.split_at(1);
-    let sign = match sign {
-        "+" => 1,
-        "-" => -1,
-        _ => return Err(ParserError::InvalidPropertyValue(input.to_string())),
-    };
-
-    let (hours, rest) = rest.split_at(2);
-    let hours: u64 = hours
-        .parse()
-        .map_err(|_| ParserError::InvalidPropertyValue(input.to_string()))?;
-    let (mins, rest) = rest.split_at(2);
-    let mins: u64 = mins
-        .parse::<u64>()
-        .map_err(|_| ParserError::InvalidPropertyValue(input.to_string()))?
-        + 60 * hours;
-    let secs = if !rest.is_empty() {
-        rest.parse::<u64>()
-            .map_err(|_| ParserError::InvalidPropertyValue(input.to_string()))?
-    } else {
-        0
-    } + mins * 60;
-
-    Duration::new(secs as i64 * sign, 0)
-        .ok_or_else(|| ParserError::InvalidPropertyValue(input.to_string()))
-}
-
-impl ParseProp for UtcOffset {
+impl ParseProp<IcalVersion> for UtcOffset {
     fn parse_prop(
         prop: &ContentLine,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        default_type: &str,
+        _version: &IcalVersion,
     ) -> Result<Self, ParserError> {
-        let value_type = prop.params.get_value_type().unwrap_or(default_type);
-        match value_type {
-            "UTC-OFFSET" => Ok(Self(parse_offset_value(&prop.value)?)),
-            _ => Err(ParserError::InvalidPropertyType(prop.generate_string())),
-        }
+        Self::parse(&prop.value)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::assert_matches;
-
     use super::UtcOffset;
     use crate::{
-        ParserError,
         parser::{ContentLine, ParseProp},
         types::Value,
     };
@@ -102,20 +88,6 @@ mod tests {
     #[case(Duration::minutes(-10), "-0010")]
     fn test_format_value(#[case] duration: Duration, #[case] out: &str) {
         similar_asserts::assert_eq!(out, &UtcOffset(duration).generate_string());
-    }
-
-    #[test]
-    fn test_parse_prop_invalid_type() {
-        assert_matches!(
-            UtcOffset::parse_prop(
-                &ContentLine {
-                    ..Default::default()
-                },
-                None,
-                "TEXT"
-            ),
-            Err(ParserError::InvalidPropertyType(_))
-        );
     }
 
     #[rstest::rstest]
@@ -136,11 +108,27 @@ mod tests {
                     ..Default::default()
                 },
                 None,
-                "UTC-OFFSET"
+                &Default::default()
             )
             .unwrap()
             .0,
             duration
+        );
+    }
+
+    #[rstest::rstest]
+    #[case("0010")]
+    fn test_parse_prop_invalid(#[case] input: &str) {
+        assert!(
+            UtcOffset::parse_prop(
+                &ContentLine {
+                    value: input.to_string(),
+                    ..Default::default()
+                },
+                None,
+                &Default::default()
+            )
+            .is_err()
         );
     }
 }

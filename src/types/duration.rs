@@ -1,6 +1,23 @@
-use crate::{parser::ContentLine, types::Value};
+use std::collections::HashMap;
+
+use crate::{
+    ParserError,
+    parser::{ContentLine, ParseProp},
+    property::IcalVersion,
+    types::Value,
+};
 use chrono::Duration;
 use lazy_static::lazy_static;
+
+impl ParseProp<IcalVersion> for chrono::Duration {
+    fn parse_prop(
+        prop: &ContentLine,
+        _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
+        _version: &IcalVersion,
+    ) -> Result<Self, ParserError> {
+        Ok(parse_duration(&prop.value)?)
+    }
+}
 
 lazy_static! {
     static ref RE_DURATION: regex::Regex = regex::Regex::new(
@@ -68,10 +85,6 @@ pub fn parse_duration(string: &str) -> Result<Duration, InvalidDuration> {
 }
 
 impl Value for Duration {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("DURATION")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         if self.is_zero() {
             return w.write_str("PT0S");
