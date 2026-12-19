@@ -1,5 +1,5 @@
 use crate::{
-    parser::{ParseProp, ParserError},
+    parser::{ParseProp, ParserError, property},
     property::ContentLine,
     types::Value,
 };
@@ -51,4 +51,4 @@ impl ParseProp for VcardVersion {
         Self::try_from(prop.value.as_str())
     }
 }
-super::property!("VERSION", "TEXT", VcardVERSIONProperty, VcardVersion);
+property!("VERSION", "TEXT", VcardVERSIONProperty, VcardVersion);
