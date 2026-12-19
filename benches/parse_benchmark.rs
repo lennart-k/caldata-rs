@@ -2,7 +2,7 @@ use caldata::{
     IcalCalendar, IcalParser, LineReader,
     generator::Emitter,
     parser::{ContentLine, NamedProperty},
-    property::IcalDTSTARTProperty,
+    property::{IcalDTSTARTProperty, IcalVersion},
     types::{CalDate, CalDateTime, PartialDate},
 };
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -42,7 +42,7 @@ fn benchmark(c: &mut Criterion) {
                 value: "19700329T020000Z".to_owned(),
                 params: vec![].into(),
             };
-            IcalDTSTARTProperty::parse_prop(content_line, None).unwrap();
+            IcalDTSTARTProperty::parse_prop(content_line, &IcalVersion::Version2_0, None).unwrap();
         })
     });
     drop(group);

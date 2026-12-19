@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::fmt::Write;
 
 /// Emits the content of the Component in ical-format.
@@ -13,15 +12,6 @@ pub trait Emitter {
         self.generate(&mut out)
             .expect("Formatting to a string is infallible");
         out
-    }
-}
-
-impl<K, T: Emitter> Emitter for BTreeMap<K, T> {
-    fn generate<W: Write>(&self, w: &mut W) -> std::fmt::Result {
-        for component in self.values() {
-            component.generate(w)?;
-        }
-        Ok(())
     }
 }
 

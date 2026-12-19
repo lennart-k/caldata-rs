@@ -25,10 +25,6 @@ impl TryFrom<&str> for IcalVersion {
 }
 
 impl Value for IcalVersion {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("TEXT")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         w.write_str(match self {
             Self::Version1_0 => "1.0",
@@ -37,13 +33,43 @@ impl Value for IcalVersion {
     }
 }
 
-impl ParseProp for IcalVersion {
+impl ParseProp<IcalVersion> for IcalVersion {
     fn parse_prop(
         prop: &ContentLine,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-        _default_type: &str,
+        _version: &IcalVersion,
     ) -> Result<Self, ParserError> {
         Self::try_from(prop.value.as_str())
     }
 }
-super::property!("VERSION", "TEXT", IcalVERSIONProperty, IcalVersion);
+super::property!("VERSION", IcalVersion, IcalVERSIONProperty, IcalVersion);
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        generator::Emitter,
+        parser::{ContentLine, NamedProperty},
+    };
+
+    use super::{IcalVERSIONProperty, IcalVersion};
+    use rstest::rstest;
+
+    #[rstest]
+    #[case("VERSION:1.0\r\n")]
+    #[case("VERSION:2.0\r\n")]
+    fn roundtrip(#[case] input: &str) {
+        let content_line = crate::ContentLineParser::from_slice(input.as_bytes())
+            .next()
+            .unwrap()
+            .unwrap();
+        let prop =
+            IcalVERSIONProperty::parse_prop(content_line, &IcalVersion::Version2_0, None).unwrap();
+        let content_line: ContentLine = prop.into();
+        similar_asserts::assert_eq!(content_line.generate_string(), input);
+    }
+
+    #[test]
+    fn invalid() {
+        assert!(IcalVersion::try_from("3.0").is_err());
+    }
+}

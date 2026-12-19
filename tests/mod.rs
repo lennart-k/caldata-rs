@@ -61,16 +61,20 @@ pub mod rfc7809 {
         set_snapshot_suffix!("{case}");
         let reader = IcalObjectParser::from_slice(input.as_bytes());
         assert!(reader.expect_one().is_err());
-        let reader = IcalObjectParser::from_slice(input.as_bytes())
-            .with_options(ParserOptions { rfc7809: true });
+        let reader = IcalObjectParser::from_slice(input.as_bytes()).with_options(ParserOptions {
+            rfc7809: true,
+            version: None,
+        });
 
         let cal = reader.expect_one().unwrap();
         insta::assert_snapshot!(cal.generate_string());
 
         let reader = IcalParser::from_slice(input.as_bytes());
         assert!(reader.expect_one().is_err());
-        let reader =
-            IcalParser::from_slice(input.as_bytes()).with_options(ParserOptions { rfc7809: true });
+        let reader = IcalParser::from_slice(input.as_bytes()).with_options(ParserOptions {
+            rfc7809: true,
+            version: None,
+        });
 
         let cal2 = reader.expect_one().unwrap();
         insta::assert_snapshot!("fullcal", cal2.generate_string());
@@ -264,6 +268,7 @@ END:VTIMEZONE
     fn try_from_icaldatetime(#[case] input: &str, #[case] tz: chrono_tz::Tz) {
         let vtimezone: IcalTimeZone =
             ComponentParser::<'_, IcalTimeZone, _>::from_slice(input.as_bytes())
+                .with_version(Default::default())
                 .next()
                 .unwrap()
                 .unwrap();

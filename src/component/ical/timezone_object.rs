@@ -3,7 +3,7 @@ use crate::{
     component::{Component, ComponentMut},
     generator::Emitter,
     parser::{ContentLine, NamedProperty, ParserOptions},
-    property::{IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty},
+    property::{IcalCALSCALEProperty, IcalPRODIDProperty, IcalVERSIONProperty, IcalVersion},
 };
 use std::collections::HashMap;
 
@@ -29,7 +29,7 @@ impl Component for IcalTimeZoneObject {
 #[derive(Debug, Clone, Default)]
 pub struct IcalTimeZoneObjectBuilder {
     pub content_lines: Vec<ContentLine>,
-    pub timezone: Option<IcalTimeZone>,
+    pub timezone: Option<IcalTimeZoneBuilder>,
 }
 
 impl Component for IcalTimeZoneObjectBuilder {
@@ -44,6 +44,7 @@ impl Component for IcalTimeZoneObjectBuilder {
 
 impl ComponentMut for IcalTimeZoneObjectBuilder {
     type Verified = IcalTimeZoneObject;
+    type VersionType = IcalVersion;
 
     fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), ParserError> {
         self.content_lines.push(content_line);
@@ -54,13 +55,11 @@ impl ComponentMut for IcalTimeZoneObjectBuilder {
         &mut self,
         name: &str,
         line_parser: &mut crate::ContentLineParser<'a, T>,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
     ) -> Result<(), ParserError> {
         match name {
             IcalTimeZone::NAME if self.timezone.is_none() => {
-                self.timezone = Some(
-                    IcalTimeZoneBuilder::from_parser(line_parser, options)?.build(options, None)?,
-                );
+                self.timezone = Some(IcalTimeZoneBuilder::from_parser(line_parser, options)?);
             }
             _ => return Err(ParserError::InvalidComponent(name.to_owned())),
         }
@@ -69,10 +68,10 @@ impl ComponentMut for IcalTimeZoneObjectBuilder {
 
     fn build(
         self,
-        _options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError> {
-        let mut version: Option<IcalVERSIONProperty> = None;
+        let mut version_prop: Option<IcalVERSIONProperty> = None;
         let mut calscale: Option<IcalCALSCALEProperty> = None;
         let mut prodid: Option<IcalPRODIDProperty> = None;
         let mut other_properties = Vec::new();
@@ -81,13 +80,25 @@ impl ComponentMut for IcalTimeZoneObjectBuilder {
             let property_name = content_line.name.as_str();
             match property_name {
                 IcalPRODIDProperty::NAME => {
-                    prodid = Some(NamedProperty::parse_prop(content_line, None)?);
+                    prodid = Some(NamedProperty::parse_prop(
+                        content_line,
+                        &Default::default(),
+                        None,
+                    )?);
                 }
                 IcalCALSCALEProperty::NAME => {
-                    calscale = Some(NamedProperty::parse_prop(content_line, None)?);
+                    calscale = Some(NamedProperty::parse_prop(
+                        content_line,
+                        &Default::default(),
+                        None,
+                    )?);
                 }
                 IcalVERSIONProperty::NAME => {
-                    version = Some(NamedProperty::parse_prop(content_line, None)?);
+                    version_prop = Some(NamedProperty::parse_prop(
+                        content_line,
+                        &Default::default(),
+                        None,
+                    )?);
                 }
                 _ => other_properties.push(content_line),
             }
@@ -96,9 +107,15 @@ impl ComponentMut for IcalTimeZoneObjectBuilder {
         Ok(IcalTimeZoneObject {
             prodid: prodid.ok_or(ParserError::MissingProperty(IcalPRODIDProperty::NAME))?,
             calscale,
-            version: version.ok_or(ParserError::MissingProperty(IcalVERSIONProperty::NAME))?,
+            version: version_prop.ok_or(ParserError::MissingProperty(IcalVERSIONProperty::NAME))?,
             other_properties,
-            timezone: self.timezone.ok_or(ParserError::NotComplete)?,
+            timezone: self.timezone.ok_or(ParserError::NotComplete)?.build(
+                &ParserOptions {
+                    version: Some(Default::default()),
+                    ..options.clone()
+                },
+                None,
+            )?,
         })
     }
 }
@@ -124,7 +141,9 @@ impl Emitter for IcalTimeZoneObject {
 
 #[cfg(test)]
 mod tests {
-    use crate::IcalTimeZoneObjectParser;
+    use similar_asserts::assert_eq;
+
+    use crate::{IcalTimeZoneObjectParser, generator::Emitter};
 
     const EXAMPLE_TIMEZONE: &str = r#"BEGIN:VCALENDAR
 VERSION:2.0
@@ -132,30 +151,33 @@ PRODID:TEST
 CALSCALE:GREGORIAN
 BEGIN:VTIMEZONE
 TZID:Europe/Berlin
-BEGIN:DAYLIGHT
-TZOFFSETFROM:+0100
-RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
-DTSTART:19810329T020000
-TZNAME:CEST
-TZOFFSETTO:+0200
-END:DAYLIGHT
 BEGIN:STANDARD
-TZOFFSETFROM:+0200
-RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
 DTSTART:19961027T030000
-TZNAME:CET
+TZOFFSETFROM:+0200
 TZOFFSETTO:+0100
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+TZNAME:CET
 END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19810329T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+TZNAME:CEST
+END:DAYLIGHT
 END:VTIMEZONE
 END:VCALENDAR
 "#;
 
     #[test]
     fn test_parse_timezone() {
-        let timezone = IcalTimeZoneObjectParser::from_slice(EXAMPLE_TIMEZONE.as_bytes())
+        let timezone_object = IcalTimeZoneObjectParser::from_slice(EXAMPLE_TIMEZONE.as_bytes())
             .expect_one()
-            .unwrap()
-            .timezone;
-        assert_eq!(timezone.get_tzid(), "Europe/Berlin");
+            .unwrap();
+        assert_eq!(timezone_object.timezone.get_tzid(), "Europe/Berlin");
+        assert_eq!(
+            EXAMPLE_TIMEZONE.replace("\n", "\r\n"),
+            timezone_object.generate_string()
+        );
     }
 }

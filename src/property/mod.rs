@@ -1,86 +1,21 @@
-use crate::{
-    parser::{ContentLine, property},
-    types::PartialDateAndOrTime,
-    types::UtcOffset,
-};
+use crate::parser::ContentLine;
 
-mod duration;
-pub use duration::*;
-mod exdate;
-pub use exdate::*;
-mod rdate;
-pub use rdate::*;
-mod dtstart;
-pub use dtstart::*;
-mod recurid;
-pub use recurid::*;
-mod due;
-pub use due::*;
-mod dtstamp;
-pub use dtstamp::*;
-mod dtend;
-pub use dtend::*;
-mod calscale;
-pub use calscale::*;
-mod ical_version;
-pub use ical_version::*;
-mod vcard_version;
-pub use vcard_version::*;
+mod ical;
+pub use ical::*;
 
-property!("UID", "TEXT", IcalUIDProperty, String);
+mod vcard;
+pub use vcard::*;
 
-property!("SUMMARY", "TEXT", IcalSUMMARYProperty, String);
+pub trait DefaultValueTypeResolver {
+    type ValueType: for<'a> From<&'a str>;
 
-property!(
-    "RRULE",
-    "RECUR",
-    IcalRRULEProperty,
-    crate::rrule::RRule<crate::rrule::Unvalidated>
-);
-property!(
-    "EXRULE",
-    "RECUR",
-    IcalEXRULEProperty,
-    crate::rrule::RRule<crate::rrule::Unvalidated>
-);
-property!("PRODID", "TEXT", IcalPRODIDProperty, String);
+    fn resolve_default_value_type(&self, name: &str) -> Option<Self::ValueType>;
 
-property!("METHOD", "TEXT", IcalMETHODProperty, String);
-
-property!("TZID", "TEXT", IcalTZIDProperty, String);
-property!("X-LIC-LOCATION", "TEXT", IcalXLICLOCATIONProperty, String);
-property!("TZNAME", "TEXT", IcalTZNAMEProperty, String);
-
-property!(
-    "TZOFFSETFROM",
-    "UTC-OFFSET",
-    IcalTZOFFSETFROMProperty,
-    UtcOffset
-);
-property!(
-    "TZOFFSETTO",
-    "UTC-OFFSET",
-    IcalTZOFFSETTOProperty,
-    UtcOffset
-);
-
-property!("VERSION", "TEXT", VcardVERSIONProperty, VcardVersion);
-property!("UID", "TEXT", VcardUIDProperty, String);
-property!("FN", "TEXT", VcardFNProperty, String);
-property!("N", "TEXT", VcardNProperty, String);
-property!("NICKNAME", "TEXT", VcardNICKNAMEProperty, String);
-property!(
-    "BDAY",
-    "DATE-AND-OR-TIME",
-    VcardBDAYProperty,
-    PartialDateAndOrTime
-);
-property!(
-    "ANNIVERSARY",
-    "DATE-AND-OR-TIME",
-    VcardANNIVERSARYProperty,
-    PartialDateAndOrTime
-);
-property!("PHOTO", "URI", VcardPHOTOProperty, String);
-property!("LOGO", "URI", VcardLOGOProperty, String);
-property!("SOUND", "URI", VcardSOUNDProperty, String);
+    fn resolve_value_type(&self, content_line: &ContentLine) -> Option<Self::ValueType> {
+        content_line
+            .params
+            .get_value_type()
+            .map(From::from)
+            .or_else(|| self.resolve_default_value_type(&content_line.name))
+    }
+}

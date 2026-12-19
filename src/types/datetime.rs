@@ -1,4 +1,5 @@
-use crate::parser::{ContentLine, ParserError};
+use crate::parser::{ContentLine, ParseProp, ParserError};
+use crate::property::IcalVersion;
 use crate::types::CalDateTimeError;
 use crate::types::{Tz, Value};
 use chrono::format::StrftimeItems;
@@ -43,10 +44,11 @@ impl Add<Duration> for CalDateTime {
     }
 }
 
-impl CalDateTime {
-    pub fn parse_prop(
+impl ParseProp<IcalVersion> for CalDateTime {
+    fn parse_prop(
         prop: &ContentLine,
         timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
+        _version: &IcalVersion,
     ) -> Result<Self, ParserError> {
         let timezone = if let Some(tzid) = prop.params.get_tzid() {
             if let Some(timezone) = timezones.and_then(|timezones| timezones.get(tzid)) {
@@ -64,7 +66,9 @@ impl CalDateTime {
 
         Ok(Self::parse(&prop.value, timezone)?)
     }
+}
 
+impl CalDateTime {
     pub fn parse(value: &str, timezone: Option<chrono_tz::Tz>) -> Result<Self, CalDateTimeError> {
         let utc = value.ends_with('Z');
         // Remove Z suffix
@@ -178,10 +182,6 @@ impl Datelike for CalDateTime {
 }
 
 impl Value for CalDateTime {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("DATE-TIME")
-    }
-
     fn utc_or_local(self) -> Self {
         match self.timezone() {
             Tz::Local => self,

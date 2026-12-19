@@ -51,7 +51,7 @@ pub struct IcalCalendarBuilder {
     pub todo: Vec<IcalTodoBuilder>,
     pub journal: Vec<IcalJournalBuilder>,
     pub free_busy: Vec<IcalFreeBusyBuilder>,
-    pub timezone: BTreeMap<String, IcalTimeZone>,
+    pub timezone: Vec<IcalTimeZoneBuilder>,
 }
 
 impl Component for IcalCalendarBuilder {
@@ -71,6 +71,7 @@ impl Component for IcalCalendarBuilder {
 
 impl ComponentMut for IcalCalendarBuilder {
     type Verified = IcalCalendar;
+    type VersionType = IcalVersion;
 
     fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), ParserError> {
         self.content_lines.push(content_line);
@@ -81,7 +82,7 @@ impl ComponentMut for IcalCalendarBuilder {
         &mut self,
         name: &str,
         line_parser: &mut crate::ContentLineParser<'a, T>,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
     ) -> Result<(), ParserError> {
         match name {
             IcalEvent::NAME => {
@@ -110,10 +111,8 @@ impl ComponentMut for IcalCalendarBuilder {
                 self.free_busy.push(comp);
             }
             IcalTimeZone::NAME => {
-                let timezone =
-                    IcalTimeZoneBuilder::from_parser(line_parser, options)?.build(options, None)?;
-                self.timezone
-                    .insert(timezone.get_tzid().to_owned(), timezone);
+                let timezone = IcalTimeZoneBuilder::from_parser(line_parser, options)?;
+                self.timezone.push(timezone);
             }
             _ => return Err(ParserError::InvalidComponent(name.to_owned())),
         }
@@ -122,11 +121,41 @@ impl ComponentMut for IcalCalendarBuilder {
 
     fn build(
         self,
-        options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError> {
+        let (options, version) = if let Some(version) = options.version.as_ref() {
+            (options.to_owned(), version.clone())
+        } else {
+            let version: IcalVersion = self
+                .content_lines
+                .iter()
+                .find(|content_line| content_line.name == "VERSION")
+                .ok_or(ParserError::InvalidVersion)?
+                .value
+                .as_str()
+                .try_into()?;
+
+            (
+                ParserOptions {
+                    version: Some(version.clone()),
+                    ..options.to_owned()
+                },
+                version,
+            )
+        };
+
+        let mut vtimezones: BTreeMap<String, IcalTimeZone> = self
+            .timezone
+            .into_iter()
+            .map(|builder| {
+                let vtimezone = builder.build(&options, None)?;
+                Ok::<_, ParserError>((vtimezone.get_tzid().to_owned(), vtimezone))
+            })
+            .collect::<Result<_, _>>()?;
+
         let mut timezones = HashMap::from_iter(
-            self.timezone
+            vtimezones
                 .iter()
                 .map(|(name, value)| (name.clone(), value.into())),
         );
@@ -139,7 +168,6 @@ impl ComponentMut for IcalCalendarBuilder {
             .chain(self.free_busy.iter().flat_map(Component::get_tzids))
             .collect();
 
-        let mut vtimezones: BTreeMap<String, IcalTimeZone> = self.timezone;
         if options.rfc7809 {
             // Populate our map of chrono timezones with those we can populate ourselves
             use std::str::FromStr;
@@ -156,7 +184,7 @@ impl ComponentMut for IcalCalendarBuilder {
             }
         }
 
-        let mut version: Option<IcalVERSIONProperty> = None;
+        let mut version_prop: Option<IcalVERSIONProperty> = None;
         let mut calscale: Option<IcalCALSCALEProperty> = None;
         let mut prodid: Option<IcalPRODIDProperty> = None;
         let mut other_properties = Vec::new();
@@ -165,13 +193,13 @@ impl ComponentMut for IcalCalendarBuilder {
             let property_name = content_line.name.as_str();
             match property_name {
                 IcalPRODIDProperty::NAME => {
-                    prodid = Some(NamedProperty::parse_prop(content_line, None)?);
+                    prodid = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalCALSCALEProperty::NAME => {
-                    calscale = Some(NamedProperty::parse_prop(content_line, None)?);
+                    calscale = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalVERSIONProperty::NAME => {
-                    version = Some(NamedProperty::parse_prop(content_line, None)?);
+                    version_prop = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 _ => other_properties.push(content_line),
             }
@@ -180,32 +208,32 @@ impl ComponentMut for IcalCalendarBuilder {
         Ok(IcalCalendar {
             prodid: prodid.ok_or(ParserError::MissingProperty(IcalPRODIDProperty::NAME))?,
             calscale,
-            version: version.ok_or(ParserError::MissingProperty(IcalVERSIONProperty::NAME))?,
+            version: version_prop.ok_or(ParserError::MissingProperty(IcalVERSIONProperty::NAME))?,
             other_properties,
             event: self
                 .event
                 .into_iter()
-                .map(|builder| builder.build(options, Some(&timezones)))
+                .map(|builder| builder.build(&options, Some(&timezones)))
                 .collect::<Result<_, _>>()?,
             alarm: self
                 .alarm
                 .into_iter()
-                .map(|builder| builder.build(options, Some(&timezones)))
+                .map(|builder| builder.build(&options, Some(&timezones)))
                 .collect::<Result<_, _>>()?,
             todo: self
                 .todo
                 .into_iter()
-                .map(|builder| builder.build(options, Some(&timezones)))
+                .map(|builder| builder.build(&options, Some(&timezones)))
                 .collect::<Result<_, _>>()?,
             journal: self
                 .journal
                 .into_iter()
-                .map(|builder| builder.build(options, Some(&timezones)))
+                .map(|builder| builder.build(&options, Some(&timezones)))
                 .collect::<Result<_, _>>()?,
             free_busy: self
                 .free_busy
                 .into_iter()
-                .map(|builder| builder.build(options, Some(&timezones)))
+                .map(|builder| builder.build(&options, Some(&timezones)))
                 .collect::<Result<_, _>>()?,
             timezone: vtimezones,
             chrono_timezones: timezones,

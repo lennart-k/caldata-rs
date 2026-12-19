@@ -1,19 +1,24 @@
+use crate::property::IcalVersion;
 use crate::types::CalDateTime;
 use crate::types::DateOrDateTimeOrPeriod;
 
 super::property!(
     "RDATE",
-    "DATE-TIME",
+    IcalVersion,
     IcalRDATEProperty,
     Vec<DateOrDateTimeOrPeriod>
 );
 
-super::property!("RDATE", "DATE-TIME", IcalTZRDATEProperty, Vec<CalDateTime>);
+super::property!("RDATE", IcalVersion, IcalTZRDATEProperty, Vec<CalDateTime>);
 
 #[cfg(test)]
 mod tests {
     use super::IcalRDATEProperty;
-    use crate::{generator::Emitter, parser::NamedProperty, property::ContentLine};
+    use crate::{
+        generator::Emitter,
+        parser::NamedProperty,
+        property::{ContentLine, IcalVersion},
+    };
     use rstest::rstest;
     use std::collections::HashMap;
 
@@ -32,7 +37,9 @@ mod tests {
             .unwrap();
         let mut timezones = HashMap::new();
         timezones.insert("America/New_York".to_owned(), None);
-        let prop = IcalRDATEProperty::parse_prop(content_line, Some(&timezones)).unwrap();
+        let prop =
+            IcalRDATEProperty::parse_prop(content_line, &IcalVersion::default(), Some(&timezones))
+                .unwrap();
         similar_asserts::assert_eq!(
             prop.generate_string().trim().trim_end_matches(','),
             input.trim().trim_end_matches(',')

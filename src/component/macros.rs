@@ -2,6 +2,7 @@ macro_rules! component {
     (
         $name:ident,
         $comp_name:literal,
+        $version_type:ident,
         required_once: { $($req_once_field:ident: $req_once_type:ty),* $(,)? },
         required_many: { $($req_many_field:ident: $req_many_type:ty),* $(,)? },
         optional_many: { $($opt_many_field:ident: $opt_many_type:ty),* $(,)? },
@@ -20,7 +21,7 @@ macro_rules! component {
                 $(pub $opt_many_field: Vec<$opt_many_type>,)*
                 // Optional at most once
                 $(pub $opt_once_field: Option<$opt_once_type>,)*
-                pub other_properties: Vec<ContentLine>,
+                pub other_properties: Vec<$crate::parser::ContentLine>,
                 $(pub $comp_field: Vec<$comp_type>,)*
                 $(pub $extra_field: $extra_field_type,)*
             }
@@ -79,6 +80,7 @@ macro_rules! component {
 
             impl $crate::component::ComponentMut for [< $name Builder >] {
                 type Verified = $name;
+                type VersionType = $version_type;
 
                 fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), $crate::ParserError> {
                     self.content_lines.push(content_line);
@@ -92,7 +94,7 @@ macro_rules! component {
                     #[allow(unused_variables)]
                     line_parser: &mut crate::ContentLineParser<'a, I>,
                     #[allow(unused_variables)]
-                    options: &$crate::parser::ParserOptions,
+                    options: &$crate::parser::ParserOptions<Self::VersionType>,
                 ) -> Result<(), $crate::ParserError> {
                     match name {
                         $(
@@ -110,7 +112,7 @@ macro_rules! component {
                 fn build(
                     self,
                     #[allow(unused_variables)]
-                    options: &$crate::parser::ParserOptions,
+                    options: &$crate::parser::ParserOptions<Self::VersionType>,
                     #[allow(unused_variables)]
                     timezones: Option<&::std::collections::HashMap<String, Option<::chrono_tz::Tz>>>,
                 ) -> Result<Self::Verified, $crate::ParserError> {
@@ -120,23 +122,41 @@ macro_rules! component {
                     $(let mut [< opt_many_ $opt_many_field >] = Vec::new();)*
                     let mut other_properties = Vec::new();
 
+                    #[allow(unused)]
+                    let (options, version) = if let Some(version) = options.version.as_ref() {
+                        (options.to_owned(), version.clone())
+                    } else {
+                        let version: $version_type = self.content_lines
+                            .iter()
+                            .find(|content_line| content_line.name == "VERSION")
+                            .ok_or(ParserError::InvalidVersion)?
+                            .value
+                            .as_str()
+                            .try_into()?;
+
+                        ($crate::parser::ParserOptions {
+                            version: Some(version.clone()),
+                            ..options.to_owned()
+                        }, version)
+                    };
+
                     for content_line in self.content_lines {
                         let property_name = content_line.name.as_str();
                         match property_name {
                             $(
                                 <$req_once_type as $crate::parser::NamedProperty>::NAME
-                                    => [< req_once_ $req_once_field >] = Some($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),
+                                    => [< req_once_ $req_once_field >] = Some($crate::parser::NamedProperty::parse_prop(content_line, &version, timezones)?),
                             )*
                             $(
                                 <$req_many_type as $crate::parser::NamedProperty>::NAME
-                                    => [< req_many_ $req_many_field >].push($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),
+                                    => [< req_many_ $req_many_field >].push($crate::parser::NamedProperty::parse_prop(content_line, &version, timezones)?),
                             )*
                             $(
                                 <$opt_once_type as $crate::parser::NamedProperty>::NAME
-                                    => [< opt_once_ $opt_once_field >] = Some($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),)*
+                                    => [< opt_once_ $opt_once_field >] = Some($crate::parser::NamedProperty::parse_prop(content_line, &version, timezones)?),)*
                             $(
                                 <$opt_many_type as $crate::parser::NamedProperty>::NAME
-                                    => [< opt_many_ $opt_many_field >].push($crate::parser::NamedProperty::parse_prop(content_line, timezones)?),
+                                    => [< opt_many_ $opt_many_field >].push($crate::parser::NamedProperty::parse_prop(content_line, &version, timezones)?),
                             )*
                             _ => other_properties.push(content_line)
                         }
@@ -157,12 +177,12 @@ macro_rules! component {
                             $comp_field: self
                                 .$comp_field
                                 .into_iter()
-                                .map(|comp| comp.build(options, timezones))
+                                .map(|comp| comp.build(&options, timezones))
                                 .collect::<Result<Vec<_>, _>>()?,
                         )*
                     };
 
-                    Self::build_from_fields(fields, options)
+                    Self::build_from_fields(fields, &options)
                 }
             }
 

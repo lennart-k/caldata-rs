@@ -1,4 +1,5 @@
-use crate::parser::ContentLine;
+use crate::parser::{ContentLine, ParseProp};
+use crate::property::IcalVersion;
 use crate::types::{CalDateTimeError, Value};
 use chrono::NaiveDate;
 use chrono::format::StrftimeItems;
@@ -22,14 +23,17 @@ impl Ord for CalDate {
     }
 }
 
-impl CalDate {
-    pub fn parse_prop(
+impl ParseProp<IcalVersion> for CalDate {
+    fn parse_prop(
         prop: &ContentLine,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
-    ) -> Result<Self, CalDateTimeError> {
-        Self::parse(&prop.value)
+        _version: &IcalVersion,
+    ) -> Result<Self, crate::ParserError> {
+        Ok(Self::parse(&prop.value)?)
     }
+}
 
+impl CalDate {
     pub fn parse(value: &str) -> Result<Self, CalDateTimeError> {
         if let Ok(date) = NaiveDate::parse_from_str(value, LOCAL_DATE) {
             return Ok(Self(date));
@@ -39,10 +43,6 @@ impl CalDate {
 }
 
 impl Value for CalDate {
-    fn value_type(&self) -> Option<&'static str> {
-        Some("DATE")
-    }
-
     fn generate<W: std::fmt::Write>(&self, w: &mut W) -> std::fmt::Result {
         self.0.format_with_items(LOCAL_DATE_ITEMS).write_to(w)
     }

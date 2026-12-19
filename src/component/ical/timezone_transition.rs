@@ -7,7 +7,7 @@ use crate::{
     parser::{ContentLine, NamedProperty, ParserOptions},
     property::{
         IcalDTSTARTProperty, IcalRDATEProperty, IcalRRULEProperty, IcalTZNAMEProperty,
-        IcalTZOFFSETFROMProperty, IcalTZOFFSETTOProperty,
+        IcalTZOFFSETFROMProperty, IcalTZOFFSETTOProperty, IcalVersion,
     },
     types::Tz,
 };
@@ -105,6 +105,7 @@ impl<const DAYLIGHT: bool> Component for IcalTimeZoneTransitionBuilder<DAYLIGHT>
 
 impl<const DAYLIGHT: bool> ComponentMut for IcalTimeZoneTransitionBuilder<DAYLIGHT> {
     type Verified = IcalTimeZoneTransition<DAYLIGHT>;
+    type VersionType = IcalVersion;
 
     fn add_content_line(&mut self, content_line: ContentLine) -> Result<(), ParserError> {
         self.other_properties.push(content_line);
@@ -113,7 +114,7 @@ impl<const DAYLIGHT: bool> ComponentMut for IcalTimeZoneTransitionBuilder<DAYLIG
 
     fn build(
         self,
-        _options: &ParserOptions,
+        options: &ParserOptions<IcalVersion>,
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
     ) -> Result<Self::Verified, ParserError> {
         // Make sure that they are valid
@@ -124,25 +125,28 @@ impl<const DAYLIGHT: bool> ComponentMut for IcalTimeZoneTransitionBuilder<DAYLIG
         let mut tzoffsetto = None;
         let mut tzname = None;
         let mut other_properties = Vec::new();
+
+        let version = options.version.clone().unwrap_or_default();
+
         for content_line in self.other_properties {
             match content_line.name.as_str() {
                 IcalRRULEProperty::NAME => {
-                    rrule.push(NamedProperty::parse_prop(content_line, None)?);
+                    rrule.push(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalRDATEProperty::NAME => {
-                    rdate.push(NamedProperty::parse_prop(content_line, None)?);
+                    rdate.push(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalDTSTARTProperty::NAME => {
-                    dtstart = Some(NamedProperty::parse_prop(content_line, None)?);
+                    dtstart = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalTZOFFSETFROMProperty::NAME => {
-                    tzoffsetfrom = Some(NamedProperty::parse_prop(content_line, None)?);
+                    tzoffsetfrom = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalTZOFFSETTOProperty::NAME => {
-                    tzoffsetto = Some(NamedProperty::parse_prop(content_line, None)?);
+                    tzoffsetto = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 IcalTZNAMEProperty::NAME => {
-                    tzname = Some(NamedProperty::parse_prop(content_line, None)?);
+                    tzname = Some(NamedProperty::parse_prop(content_line, &version, None)?);
                 }
                 _ => other_properties.push(content_line),
             };
