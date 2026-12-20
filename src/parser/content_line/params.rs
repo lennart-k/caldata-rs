@@ -28,6 +28,16 @@ impl ContentLineParams {
     }
 
     #[inline]
+    pub fn set_param(&mut self, name: impl Into<String>, value: impl Into<String>) {
+        let name = name.into();
+        if let Some(existing) = self.0.iter_mut().find(|(na, _)| na == &name) {
+            existing.1 = vec![value.into()]
+        } else {
+            self.0.push((name, vec![value.into()]));
+        }
+    }
+
+    #[inline]
     pub fn remove(&mut self, name: &str) {
         self.0.retain(|(n, _)| n != name);
     }

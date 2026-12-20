@@ -31,6 +31,7 @@
 mod component;
 use crate::parser::ComponentParser;
 pub use component::*;
+pub(crate) mod conversion;
 
 #[cfg(test)]
 mod tests;
