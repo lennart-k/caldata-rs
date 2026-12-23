@@ -48,18 +48,18 @@ pub enum VcardValueType {
 impl From<&str> for VcardValueType {
     fn from(value: &str) -> Self {
         match value {
-            "TEXT" => Self::Text,
-            "URI" => Self::Uri,
-            "DATE" => Self::Date,
-            "DATE-TIME" => Self::DateTime,
-            "DATE-AND-OR-TIME" => Self::DateAndOrTime,
-            "TIMESTAMP" => Self::Timestamp,
-            "BOOLEAN" => Self::Boolean,
-            "INTEGER" => Self::Integer,
-            "FLOAT" => Self::Float,
-            "UTC-OFFSET" => Self::UtcOffset,
-            "LANGUAGE-TAG" => Self::LanguageTag,
-            "BINARY" => Self::Binary,
+            "text" => Self::Text,
+            "uri" => Self::Uri,
+            "date" => Self::Date,
+            "date-time" => Self::DateTime,
+            "date-and-or-time" => Self::DateAndOrTime,
+            "timestamp" => Self::Timestamp,
+            "boolean" => Self::Boolean,
+            "integer" => Self::Integer,
+            "float" => Self::Float,
+            "utc-offset" => Self::UtcOffset,
+            "language-tag" => Self::LanguageTag,
+            "binary" => Self::Binary,
             other => Self::Other(other.to_owned()),
         }
     }
@@ -160,7 +160,7 @@ mod tests {
     #[case("UID:HALLO\r\n", VcardVersion::Version3_0, Some(VcardValueType::Text))]
     #[case("UID:HALLO\r\n", VcardVersion::Version4_0, Some(VcardValueType::Uri))]
     #[case(
-        "UID;VALUE=TEXT:HALLO\r\n",
+        "UID;VALUE=text:HALLO\r\n",
         VcardVersion::Version4_0,
         Some(VcardValueType::Text)
     )]
@@ -170,7 +170,7 @@ mod tests {
         Some(VcardValueType::DateAndOrTime)
     )]
     #[case(
-        "BDAY;VALUE=DATE:--0324\r\n",
+        "BDAY;VALUE=date:--0324\r\n",
         VcardVersion::Version4_0,
         Some(VcardValueType::Date)
     )]
