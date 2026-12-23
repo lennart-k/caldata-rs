@@ -13,7 +13,7 @@ use crate::{
 };
 use std::collections::HashMap;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IcalTimeZoneTransition<const DAYLIGHT: bool> {
     pub dtstart: IcalDTSTARTProperty,
     pub tzoffsetfrom: IcalTZOFFSETFROMProperty,

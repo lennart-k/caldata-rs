@@ -11,7 +11,7 @@ macro_rules! component {
         extra_fields: { $($extra_field:ident: $extra_field_type:ty),* $(,)? },
     ) => {
         ::paste::paste! {
-            #[derive(Debug, Clone)]
+            #[derive(Debug, Clone, PartialEq, Eq)]
             pub struct $name {
                 // Required exactly once
                 $(pub $req_once_field: $req_once_type,)*
