@@ -14,7 +14,7 @@ pub enum RecurIdRange {
     This,
     ThisAndFuture,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IcalRECURIDProperty(
     pub CalDateOrDateTime,
     pub ContentLineParams,
