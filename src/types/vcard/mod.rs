@@ -6,3 +6,5 @@ mod partial_date_time;
 pub use partial_date_time::*;
 mod partial_date_and_or_time;
 pub use partial_date_and_or_time::*;
+mod binary;
+pub use binary::*;
