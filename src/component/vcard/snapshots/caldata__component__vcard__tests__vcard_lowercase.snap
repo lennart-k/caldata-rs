@@ -17,9 +17,12 @@ VcardContact {
             ),
         ),
     ],
+    member: [],
     photo: [],
     logo: [],
     sound: [],
+    key: [],
+    prodid: None,
     uid: None,
     n: Some(
         VcardNProperty(
@@ -31,6 +34,7 @@ VcardContact {
     ),
     bday: None,
     anniversary: None,
+    kind: None,
     other_properties: [
         ContentLine {
             name: "EMAIL",

@@ -1,9 +1,9 @@
 use crate::component::component;
 use crate::parser::{ContentLine, ParserError, ParserOptions};
 use crate::property::{
-    VcardANNIVERSARYProperty, VcardBDAYProperty, VcardFNProperty, VcardLOGOProperty,
-    VcardNProperty, VcardPHOTOProperty, VcardSOUNDProperty, VcardUIDProperty, VcardVERSIONProperty,
-    VcardVersion,
+    VcardANNIVERSARYProperty, VcardBDAYProperty, VcardFNProperty, VcardKEYProperty,
+    VcardKINDProperty, VcardLOGOProperty, VcardMEMBERProperty, VcardNProperty, VcardPHOTOProperty,
+    VcardPRODIDProperty, VcardSOUNDProperty, VcardUIDProperty, VcardVERSIONProperty, VcardVersion,
 };
 
 component!(
@@ -11,21 +11,25 @@ component!(
     "VCARD",
     VcardVersion,
     required_once: {
-        version: VcardVERSIONProperty
+        version: VcardVERSIONProperty,
     },
     required_many: {
         full_name: VcardFNProperty,
     },
     optional_many: {
+        member: VcardMEMBERProperty,
         photo: VcardPHOTOProperty,
         logo: VcardLOGOProperty,
         sound: VcardSOUNDProperty,
+        key: VcardKEYProperty,
     },
     optional_once: {
+        prodid: VcardPRODIDProperty,
         uid: VcardUIDProperty,
         n: VcardNProperty,
         bday: VcardBDAYProperty,
         anniversary: VcardANNIVERSARYProperty,
+        kind: VcardKINDProperty,
     },
     components: {},
     extra_fields: {},
@@ -35,28 +39,36 @@ impl VcardContactBuilder {
     fn build_from_fields(
         VcardContactFields {
             version,
+            prodid,
             full_name,
+            member,
             photo,
             logo,
             sound,
+            key,
             uid,
             n,
             bday,
             anniversary,
+            kind,
             other_properties,
         }: VcardContactFields,
         _: &ParserOptions<VcardVersion>,
     ) -> Result<VcardContact, ParserError> {
         Ok(VcardContact {
             version,
+            prodid,
             full_name,
+            member,
             photo,
             logo,
             sound,
+            key,
             uid,
             n,
             bday,
             anniversary,
+            kind,
             other_properties,
         })
     }
