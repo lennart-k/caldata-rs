@@ -67,7 +67,11 @@ impl PartialDate {
         // Basic format: ---DD EXAMPLE ---12
         // Extended format: not applicable
         if let Some(captures) = re_date().iter().find_map(|pattern| pattern.captures(value)) {
-            let year = captures.name("year").map(|y| y.as_str().parse().unwrap());
+            let year = captures
+                .name("year")
+                .map(|y| y.as_str().parse().unwrap())
+                // Apple uses 1604 as a placeholder for unknown year
+                .filter(|&year| year != 1604);
             let month = captures.name("month").map(|m| m.as_str().parse().unwrap());
             let day = captures.name("day").map(|d| d.as_str().parse().unwrap());
             if let Some(month) = month
@@ -143,6 +147,8 @@ mod tests {
     #[case("19850412", PartialDate{year: Some(1985), month: Some(4), day: Some(12)})]
     #[case("1985-04-12", PartialDate{year: Some(1985), month: Some(4), day: Some(12)})]
     #[case("1985-04", PartialDate{year: Some(1985), month: Some(4), ..Default::default()})]
+    // 1604 is a special year Apple uses as a placeholder for unknown year
+    #[case("1604-04-12", PartialDate{day: Some(12), month: Some(4), year: None})]
     #[case("1985", PartialDate{year: Some(1985), ..Default::default()})]
     #[case("--0412", PartialDate{month: Some(4), day: Some(12), ..Default::default()})]
     #[case("--04-12", PartialDate{month: Some(4), day: Some(12), ..Default::default()})]
