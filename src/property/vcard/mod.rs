@@ -1,11 +1,16 @@
 mod version;
 pub use version::*;
-
+mod binary;
 use crate::parser::property;
+pub use binary::*;
+
 use crate::property::DefaultValueTypeResolver;
 use crate::types::PartialDateAndOrTime;
 
 property!("UID", VcardVersion, VcardUIDProperty, String);
+property!("PRODID", VcardVersion, VcardPRODIDProperty, String);
+property!("MEMBER", VcardVersion, VcardMEMBERProperty, String);
+property!("KIND", VcardVersion, VcardKINDProperty, String);
 property!("FN", VcardVersion, VcardFNProperty, String);
 property!("N", VcardVersion, VcardNProperty, String);
 property!("NICKNAME", VcardVersion, VcardNICKNAMEProperty, String);
@@ -21,9 +26,6 @@ property!(
     VcardANNIVERSARYProperty,
     PartialDateAndOrTime
 );
-property!("PHOTO", VcardVersion, VcardPHOTOProperty, String);
-property!("LOGO", VcardVersion, VcardLOGOProperty, String);
-property!("SOUND", VcardVersion, VcardSOUNDProperty, String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VcardValueType {
