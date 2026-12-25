@@ -1,7 +1,7 @@
 use crate::{
     ParserError,
     generator::Emitter,
-    parser::ParseProp,
+    parser::{ContentLineParams, ParseProp},
     property::{DefaultValueTypeResolver, VcardValueType, VcardVersion},
     types::Value,
 };
@@ -16,6 +16,65 @@ pub struct UriData(String);
 pub enum BinaryOrUriData {
     Binary(BinaryData),
     Uri(UriData),
+}
+
+impl BinaryOrUriData {
+    /// Try to convert into BINARY for better compatibility
+    /// Since URI is also an allowed type, we can fall back to it if conversion fails
+    pub fn into_binary(self, mut params: ContentLineParams) -> (Self, ContentLineParams) {
+        if let Self::Uri(UriData(uri)) = self {
+            if let Some(("data", remainder)) = uri.split_once(':')
+                && let Some((mime_type, remainder)) = remainder.split_once(';')
+                && let Some(("base64", data)) = remainder.split_once(',')
+                && let Some(ty) = match mime_type {
+                    "image/jpeg" => Some("JPEG".to_owned()),
+                    "image/png" => Some("PNG".to_owned()),
+                    "image/gif" => Some("GIF".to_owned()),
+                    _ => None,
+                }
+            {
+                params.set_param("TYPE", ty);
+                params.set_param("ENCODING", "b");
+                return (Self::Binary(BinaryData(data.to_owned())), params);
+            }
+            // Fallback if conversion fails
+            params.set_param("VALUE", "uri");
+            (Self::Uri(UriData(uri)), params)
+        } else {
+            (self, params)
+        }
+    }
+
+    pub fn into_uri(self, mut params: ContentLineParams) -> (Self, ContentLineParams) {
+        params.remove("ENCODING");
+        params.remove("VALUE");
+
+        if let Self::Binary(binary) = self {
+            let mime_type = match params.get_param("TYPE") {
+                Some("JPEG") => Some("image/jpeg".to_owned()),
+                Some("PNG") => Some("image/png".to_owned()),
+                Some("GIF") => Some("image/gif".to_owned()),
+                _ => None,
+            };
+            // Only remove TYPE param if it was mapped correctly
+            let mime_type = match mime_type {
+                Some(mime_type) => {
+                    params.remove("TYPE");
+                    mime_type
+                }
+                None => "application/octet-stream".to_owned(),
+            };
+            (
+                Self::Uri(UriData(format!(
+                    "data:{mime_type};base64,{data}",
+                    data = binary.0
+                ))),
+                params,
+            )
+        } else {
+            (self, params)
+        }
+    }
 }
 
 impl ParseProp<VcardVersion> for BinaryOrUriData {
