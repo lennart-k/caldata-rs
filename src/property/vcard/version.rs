@@ -3,7 +3,7 @@ use crate::{
     property::ContentLine,
     types::Value,
 };
-use std::collections::HashMap;
+use std::{collections::HashMap, str::FromStr};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum VcardVersion {
@@ -13,10 +13,10 @@ pub enum VcardVersion {
     Version4_0,
 }
 
-impl TryFrom<&str> for VcardVersion {
-    type Error = ParserError;
+impl FromStr for VcardVersion {
+    type Err = ParserError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "2.0" => Ok(Self::Version2_0),
             "2.1" => Ok(Self::Version2_1),
@@ -44,20 +44,20 @@ impl ParseProp<VcardVersion> for VcardVersion {
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
         _version: &VcardVersion,
     ) -> Result<Self, ParserError> {
-        Self::try_from(prop.value.as_str())
+        Self::from_str(prop.value.as_str())
     }
 }
 property!("VERSION", VcardVersion, VcardVERSIONProperty, VcardVersion);
 
 #[cfg(test)]
 mod tests {
+    use super::{VcardVERSIONProperty, VcardVersion};
     use crate::{
         generator::Emitter,
         parser::{ContentLine, NamedProperty},
     };
-
-    use super::{VcardVERSIONProperty, VcardVersion};
     use rstest::rstest;
+    use std::str::FromStr;
 
     #[rstest]
     #[case("VERSION:2.0\r\n")]
@@ -77,6 +77,6 @@ mod tests {
 
     #[test]
     fn invalid() {
-        assert!(VcardVersion::try_from("5.0").is_err());
+        assert!(VcardVersion::from_str("5.0").is_err());
     }
 }

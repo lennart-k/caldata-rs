@@ -116,6 +116,7 @@ macro_rules! component {
                     #[allow(unused_variables)]
                     timezones: Option<&::std::collections::HashMap<String, Option<::chrono_tz::Tz>>>,
                 ) -> Result<Self::Verified, $crate::ParserError> {
+
                     $(let mut [< req_once_ $req_once_field >] = None;)*
                     $(let mut [< req_many_ $req_many_field >] = Vec::new();)*
                     $(let mut [< opt_once_ $opt_once_field >] = None;)*
@@ -126,13 +127,12 @@ macro_rules! component {
                     let (options, version) = if let Some(version) = options.version.as_ref() {
                         (options.to_owned(), version.clone())
                     } else {
-                        let version: $version_type = self.content_lines
+                        let version: $version_type = ::std::str::FromStr::from_str(self.content_lines
                             .iter()
                             .find(|content_line| content_line.name == "VERSION")
                             .ok_or(ParserError::InvalidVersion)?
                             .value
-                            .as_str()
-                            .try_into()?;
+                            .as_str())?;
 
                         ($crate::parser::ParserOptions {
                             version: Some(version.clone()),

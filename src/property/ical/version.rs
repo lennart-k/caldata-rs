@@ -3,7 +3,7 @@ use crate::{
     property::ContentLine,
     types::Value,
 };
-use std::collections::HashMap;
+use std::{collections::HashMap, str::FromStr};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum IcalVersion {
@@ -12,10 +12,10 @@ pub enum IcalVersion {
     Version2_0,
 }
 
-impl TryFrom<&str> for IcalVersion {
-    type Error = ParserError;
+impl FromStr for IcalVersion {
+    type Err = ParserError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "1.0" => Ok(Self::Version1_0),
             "2.0" => Ok(Self::Version2_0),
@@ -39,13 +39,15 @@ impl ParseProp<IcalVersion> for IcalVersion {
         _timezones: Option<&HashMap<String, Option<chrono_tz::Tz>>>,
         _version: &IcalVersion,
     ) -> Result<Self, ParserError> {
-        Self::try_from(prop.value.as_str())
+        Self::from_str(prop.value.as_str())
     }
 }
 super::property!("VERSION", IcalVersion, IcalVERSIONProperty, IcalVersion);
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use crate::{
         generator::Emitter,
         parser::{ContentLine, NamedProperty},
@@ -70,6 +72,6 @@ mod tests {
 
     #[test]
     fn invalid() {
-        assert!(IcalVersion::try_from("3.0").is_err());
+        assert!(IcalVersion::from_str("3.0").is_err());
     }
 }

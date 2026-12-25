@@ -12,6 +12,7 @@ use std::{
     borrow::Cow,
     collections::{BTreeMap, HashMap},
     fmt::Write,
+    str::FromStr,
 };
 
 #[derive(Debug, Clone)]
@@ -382,14 +383,14 @@ impl ComponentMut for IcalCalendarObjectBuilder {
         let (options, version) = if let Some(version) = options.version.as_ref() {
             (options.to_owned(), version.clone())
         } else {
-            let version: IcalVersion = self
-                .content_lines
-                .iter()
-                .find(|content_line| content_line.name == "VERSION")
-                .ok_or(ParserError::InvalidVersion)?
-                .value
-                .as_str()
-                .try_into()?;
+            let version = IcalVersion::from_str(
+                self.content_lines
+                    .iter()
+                    .find(|content_line| content_line.name == "VERSION")
+                    .ok_or(ParserError::InvalidVersion)?
+                    .value
+                    .as_str(),
+            )?;
 
             (
                 ParserOptions {
