@@ -112,17 +112,19 @@ macro_rules! property {
 
         impl $crate::generator::Emitter for $prop {
             fn generate<W: ::std::fmt::Write>(&self, i: &mut W) -> ::std::fmt::Result {
-                use ::std::fmt::Write;
-                let mut w = $crate::generator::LineWriter::new(i);
-                w.write_str($name)?;
-                let Self(inner, params) = self;
-                if !params.is_empty() {
-                    w.write_char($crate::PARAM_DELIMITER)?;
-                    params.generate(&mut w)?;
+                {
+                    use ::std::fmt::Write;
+                    let mut w = $crate::generator::LineWriter::new(i);
+                    w.write_str($name)?;
+                    let Self(inner, params) = self;
+                    if !params.is_empty() {
+                        w.write_char($crate::PARAM_DELIMITER)?;
+                        params.generate(&mut w)?;
+                    }
+                    w.write_char($crate::VALUE_DELIMITER)?;
+                    $crate::types::Value::generate(inner, &mut w)?;
                 }
-                w.write_char($crate::VALUE_DELIMITER)?;
-                $crate::types::Value::generate(inner, &mut w)?;
-                w.write_str("\r\n")?;
+                i.write_str("\r\n")?;
                 Ok(())
             }
         }

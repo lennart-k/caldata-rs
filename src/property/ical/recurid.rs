@@ -53,15 +53,17 @@ impl GetTzid for IcalRECURIDProperty {
 
 impl Emitter for IcalRECURIDProperty {
     fn generate<W: std::fmt::Write>(&self, i: &mut W) -> std::fmt::Result {
-        let mut w = LineWriter::new(i);
-        w.write_str(Self::NAME)?;
-        if !self.1.is_empty() {
-            w.write_char(PARAM_DELIMITER)?;
-            self.1.generate(&mut w)?;
+        {
+            let mut w = LineWriter::new(i);
+            w.write_str(Self::NAME)?;
+            if !self.1.is_empty() {
+                w.write_char(PARAM_DELIMITER)?;
+                self.1.generate(&mut w)?;
+            }
+            w.write_char(VALUE_DELIMITER)?;
+            self.0.generate(&mut w)?;
         }
-        w.write_char(VALUE_DELIMITER)?;
-        self.0.generate(&mut w)?;
-        w.write_str("\r\n")?;
+        i.write_str("\r\n")?;
         Ok(())
     }
 }

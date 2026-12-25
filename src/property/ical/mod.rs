@@ -162,3 +162,21 @@ fn default_ical_value_type_v2(name: &str) -> Option<IcalValueType> {
         _ => return None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use crate::{generator::Emitter, property::IcalSUMMARYProperty};
+
+    #[rstest]
+    #[case(74)]
+    #[case(75)]
+    fn test_long_property_folding(#[case] len: usize) {
+        let text = "a".repeat(len - 8);
+        let summary = IcalSUMMARYProperty(text.clone(), Default::default());
+        let line = summary.generate_string();
+        assert_eq!(line, format!("SUMMARY:{text}\r\n"));
+        assert_eq!(line.len() - 2, len);
+    }
+}
